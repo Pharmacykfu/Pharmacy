@@ -206,9 +206,13 @@ window.FB_auth=auth;window.FB_fs=fs;
 const enc=v=>{if(Array.isArray(v))return v.map(x=>Array.isArray(x)?{_a:enc(x)}:enc(x));if(v&&typeof v==='object'&&!(v instanceof Date)&&!(v instanceof Blob)){const o={};for(const k in v)if(v[k]!==undefined)o[k]=enc(v[k]);return o}return v};
 const dec=v=>{if(Array.isArray(v))return v.map(dec);if(v&&typeof v==='object'){if(typeof v.toDate==='function')return v.toDate().toISOString();const ks=Object.keys(v);if(ks.length===1&&ks[0]==='_a'&&Array.isArray(v._a))return dec(v._a);const o={};for(const k of ks)o[k]=dec(v[k]);return o}return v};
 window.FB_enc=enc;
-const wDoc=s=>({id:s.id,exists:s.exists,data:()=>{const d=s.data();return d==null?d:dec(d)}});
+const PACK=p=>/^(vism|visdict)\//.test(p);
+const pk=(p,o)=>PACK(p)?{_j:JSON.stringify(o)}:enc(o);
+const upk=d=>d&&typeof d._j==='string'&&Object.keys(d).length===1?JSON.parse(d._j):dec(d);
+window.FB_pk=pk;
+const wDoc=s=>({id:s.id,exists:s.exists,data:()=>{const d=s.data();return d==null?d:upk(d)}});
 const wQS=q=>({docs:q.docs.map(wDoc),metadata:q.metadata,size:q.size,empty:q.empty});
-const wRef=r=>({id:r.id,get:()=>r.get().then(wDoc),set:(o,opt)=>r.set(enc(o),opt||{}),update:p=>r.update(enc(p)),delete:()=>r.delete(),onSnapshot:(cb,er)=>r.onSnapshot(s=>cb(wDoc(s)),er)});
+const wRef=r=>({id:r.id,get:()=>r.get().then(wDoc),set:(o,opt)=>r.set(pk(r.path,o),opt||{}),update:p=>PACK(r.path)?r.get().then(g=>r.set(pk(r.path,{...(g.exists?upk(g.data()):{}),...p}))):r.update(enc(p)),delete:()=>r.delete(),onSnapshot:(cb,er)=>r.onSnapshot(s=>cb(wDoc(s)),er)});
 const wQ=q=>({where:(...a)=>wQ(q.where(...a)),orderBy:(...a)=>wQ(q.orderBy(...a)),limit:n=>wQ(q.limit(n)),get:()=>q.get().then(wQS),onSnapshot:(cb,er)=>q.onSnapshot(s=>cb(wQS(s)),er)});
 const DB={collection:c=>{const r=fs.collection(c),q=wQ(r);q.doc=id=>wRef(r.doc(id));return q},doc:p=>wRef(fs.doc(p))};
 /* files (leave attachments, prescription photos): kept inside the database in pieces, no paid storage needed */
@@ -278,7 +282,7 @@ function showImport(again){gate('<p><b>'+(again?'إعادة الاستيراد':
       for(const [p,d] of Object.entries(o.docs||{}))jobs.push(['c',p,d]);
       let done=0,bad=[];const total=jobs.length+Object.keys(o.blobs||{}).length;
       /* one write per record, a few at a time: a single big request can be refused by Firebase */
-      let k=0;const work=async()=>{while(k<jobs.length){const [,p,d]=jobs[k++];let ed;try{ed=enc(d);if(TE.encode(JSON.stringify(ed)).length>1040000)throw new Error('big');await fs.doc(p).set(ed)}catch(e){bad.push(p)}done++;if(done%25===0){out.innerHTML='<span class="ok">جارٍ النقل '+done+'/'+total+'…</span>';await nap()}}};
+      let k=0;const work=async()=>{while(k<jobs.length){const [,p,d]=jobs[k++];let ed;try{ed=pk(p,d);if(TE.encode(JSON.stringify(ed)).length>1040000)throw new Error('big');await fs.doc(p).set(ed)}catch(e){bad.push(p)}done++;if(done%25===0){out.innerHTML='<span class="ok">جارٍ النقل '+done+'/'+total+'…</span>';await nap()}}};
       await Promise.all(Array.from({length:6},work));
       for(const [id,x] of Object.entries(o.blobs||{})){try{await blobPut(id,x.data,x.type,0)}catch(e){bad.push('blob '+id)}done++;out.innerHTML='<span class="ok">جارٍ نقل المرفقات '+done+'/'+total+'…</span>'}
       out.innerHTML='<span class="ok">تم نقل '+(done-bad.length)+' سجل ✓</span>'+(bad.length?'<br>تعذّر: '+bad.join('، '):'');
