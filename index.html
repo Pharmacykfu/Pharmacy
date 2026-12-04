@@ -269,21 +269,23 @@ async function claim(user){if(claimed)return;gate('<p style="text-align:center">
   catch(x){showMsg('تعذّر الدخول: '+(x&&x.code==='permission-denied'?'ليست لديك صلاحية — راجع مدير الصيدلية':(x&&x.message||'')))}}
 function finish(){claimed=true;try{sessionStorage.setItem('ph_session',FBME.u)}catch(e){}if(G)G.style.display='none';READY()}
 /* first run: the owner moves all data from the backup file made in the Claude version */
-function showImport(){gate('<p><b>أول تشغيل:</b> اختر ملف «النسخة الكاملة للنقل» اللي نزّلته من نسخة Claude (الإعدادات ← تنزيل نسخة كاملة للنقل).</p><label style="display:block"><input type="file" id="fi" accept=".json,application/json"></label><div class="er" id="er"></div><button class="g" id="sk">بدء بدون بيانات</button>');
-  $g('#sk').onclick=()=>finish();
+const nap=()=>new Promise(r=>setTimeout(r,0));
+function showImport(again){gate('<p><b>'+(again?'إعادة الاستيراد':'أول تشغيل')+':</b> اختر ملف «النسخة الكاملة للنقل» اللي نزّلته من نسخة Claude (الإعدادات ← تنزيل نسخة كاملة للنقل).'+(again?'<br>السجلات الموجودة بنفس الرقم تُستبدل بما في الملف، والباقي لا يتأثر.':'')+'</p><label style="display:block"><input type="file" id="fi" accept=".json,application/json"></label><div class="er" id="er"></div><button class="g" id="sk">'+(again?'إلغاء':'بدء بدون بيانات')+'</button>');
+  $g('#sk').onclick=()=>again?(G.style.display='none'):finish();
   $g('#fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;const out=$g('#er');
     try{out.innerHTML='<span class="ok">جارٍ قراءة الملف…</span>';const o=JSON.parse(await f.text());if(!o||!o.cols)throw new Error('ليس ملف نسخة كاملة');
       const jobs=[];for(const [c,arr] of Object.entries(o.cols))for(const x of arr||[]){if(!x||!x.id||c==='data')continue;const d={...x.data};if(c==='accounts'){delete d.hash;delete d.salt}jobs.push(['c',c+'/'+x.id,d])}
       for(const [p,d] of Object.entries(o.docs||{}))jobs.push(['c',p,d]);
       let done=0,bad=[];const total=jobs.length+Object.keys(o.blobs||{}).length;
       let b=fs.batch(),n=0,bytes=0;const flush=async()=>{if(!n)return;await b.commit();b=fs.batch();n=0;bytes=0};
-      for(const [,p,d] of jobs){const ed=enc(d);const sz=JSON.stringify(ed).length;if(sz>1000000){bad.push(p);done++;continue}
+      for(const [,p,d] of jobs){await nap();const ed=enc(d);const sz=JSON.stringify(ed).length;if(sz>1000000){bad.push(p);done++;continue}
         if(n>=300||bytes+sz>7000000)await flush();b.set(fs.doc(p),ed);n++;bytes+=sz;done++;if(done%50===0)out.innerHTML='<span class="ok">جارٍ النقل '+done+'/'+total+'…</span>'}
       await flush();
       for(const [id,x] of Object.entries(o.blobs||{})){try{await blobPut(id,x.data,x.type,0)}catch(e){bad.push('blob '+id)}done++;out.innerHTML='<span class="ok">جارٍ نقل المرفقات '+done+'/'+total+'…</span>'}
       out.innerHTML='<span class="ok">تم نقل '+(done-bad.length)+' سجل ✓</span>'+(bad.length?'<br>تعذّر: '+bad.join('، '):'');
-      setTimeout(finish,1500)}
+      setTimeout(()=>again?location.reload():finish(),1500)}
     catch(x){out.textContent='تعذّر الاستيراد: '+(x&&x.message||'')}}}
+window.FB_reimport=()=>showImport(true);
 function boot(){auth.onAuthStateChanged(user=>{if(claimed){if(!user)location.reload();return}if(!user)showLogin();else if(!user.emailVerified)showVerify(user);else claim(user)})}
 if(document.body)boot();else document.addEventListener('DOMContentLoaded',boot);
 })();
@@ -4521,6 +4523,10 @@ function myAccountModal(){
   openModal('<h3>حسابي'+X+'</h3><p style="margin:0"><b>'+esc(a.displayName||a.username)+'</b> <span class="muted small" dir="ltr">'+esc(mail)+'</span></p><p class="muted small">'+esc(a.role==='admin'?'مدير':(a.title||'موظف'))+'</p><div>'+permBadges(a)+'</div>'+
    '<div class="foot"><button class="btn" id="cp">🔑 تغيير كلمة المرور</button><button class="btn danger" id="lo">تسجيل الخروج</button></div>',sh=>{sh.querySelector('#lo').onclick=()=>logout('تم تسجيل الخروج');sh.querySelector('#cp').onclick=()=>fbReset(mail)});
 }
+
+/* owner: run the move again from a full backup file (if it stopped half-way) */
+const _settingsModal0=settingsModal;
+settingsModal=function(){_settingsModal0();if(!FBME.admin)return;const sh=document.querySelector('#sheet');if(!sh)return;const f=sh.querySelector('#fullexp');const box=document.createElement('div');box.className='foot';box.innerHTML='<button class="btn" id="fbre">📥 إعادة استيراد النسخة الكاملة</button>';(f?f.closest('.foot'):sh).after(box);box.querySelector('#fbre').onclick=()=>{closeModal();FB_reimport()}};
 
 </script>
 </body>
