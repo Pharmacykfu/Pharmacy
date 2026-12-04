@@ -3460,8 +3460,8 @@ function remTick(){if(!SESSION||!S.rem)return;const now=new Date(),k=dayKey(now)
     const b=document.createElement('div');b.className='rembanner';b.innerHTML='<b>🔔 '+esc(r.title)+'</b>'+(r.time?' <span>'+r.time+'</span>':'')+(r.note?'<div class="small">'+esc(r.note)+'</div>':'')+'<div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm pri">تم ✓</button><button class="btn sm">إغلاق</button></div>';
     const [ok,cl]=b.querySelectorAll('button');ok.onclick=()=>{remDone(r.id+'|'+k);b.remove()};cl.onclick=()=>b.remove();document.body.appendChild(b);
     try{if(window.Notification&&Notification.permission==='granted')new Notification('🔔 '+r.title,{body:r.note||r.time||''})}catch(e){}})}
-setInterval(remTick,30000);setTimeout(remTick,4000);
-function dashInsights(){const its=items();const cards=[];let CK='';const push0=cards.push.bind(cards);cards.push=h=>push0([CK,h]);if(P('hr')){CK='busy';cards.push(busyCard())}CK='rem';cards.push(remCard());CK='hol';cards.push(holCard());
+/* reminders and official-holidays cards removed from the home screen at the user's request (code kept) */
+function dashInsights(){const its=items();const cards=[];let CK='';const push0=cards.push.bind(cards);cards.push=h=>push0([CK,h]);if(P('hr')){CK='busy';cards.push(busyCard())}
   /* most dispensed this week */
   {const [a,b]=topRange('week'),arr=topDispensed(a,b),top=arr.slice(0,5),max=Math.max(1,...top.map(x=>x.q));
    CK='top';cards.push('<div class="card"><div class="alert-h"><span data-act="topDisp" data-id="week" style="cursor:pointer">📈 الأكثر صرفاً هذا الأسبوع <span class="badge brand">'+arr.length+'</span> <span style="color:var(--brand)">‹</span></span></div><div class="list">'+
