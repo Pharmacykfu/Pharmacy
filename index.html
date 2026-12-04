@@ -175,7 +175,7 @@ textarea.input{min-height:120px;font-family:ui-monospace,monospace;font-size:12p
 .remg button.rmd{position:relative;padding:8px 0 12px}.remg.sm button.rmd{padding:5px 0 9px;font-size:13px}.remg button.hol{background:#fef3c7}.remg button.sel{background:var(--brand);color:#fff}
 .remg .dots{position:absolute;bottom:3px;left:0;right:0;display:flex;gap:2px;justify-content:center}.remg .dots em{width:5px;height:5px;border-radius:50%;display:block}
 .rembanner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10000;background:var(--card,#fff);border:2px solid var(--brand);border-radius:14px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.2);max-width:90vw;min-width:260px}
-.dgrid{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px;align-items:start}.dgrid>.dblk{position:relative;min-width:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.dgrid>.dblk.wide,.dgrid>.dph.wide{grid-column:1/-1}
+.dgrid{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px;align-items:start}.dgrid>.dblk{content-visibility:auto;contain-intrinsic-size:auto 420px;position:relative;min-width:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.dgrid>.dblk.wide,.dgrid>.dph.wide{grid-column:1/-1}
 .dgrid>.dblk>.sec{margin-top:0}.dgrid>.dblk>.grid.stats{margin:0}@media (max-width:899px){.dgrid{grid-template-columns:1fr}}
 .dgrid.edit>.dblk{-webkit-user-select:none;user-select:none;animation:djig .28s ease-in-out infinite alternate;cursor:grab}.dgrid.edit>.dblk:nth-child(2n){animation-delay:-.14s}
 @keyframes djig{from{transform:rotate(-.6deg)}to{transform:rotate(.6deg)}}
@@ -947,6 +947,9 @@ const LOGO={pharmacy:'',org:''};
 const S={rem:new Map(),pmits:new Map(),ooh:new Map(),itemdel:new Map(),items:new Map(),moves:new Map(),accounts:new Map(),tasks:new Map(),duty:new Map(),temps:new Map(),sched:new Map(),leaves:new Map(),evals:new Map(),hrcfg:new Map(),lvfiles:new Map(),rx:new Map(),forms:new Map(),rxarc:new Map(),visits:new Map(),pwreq:new Map(),settings:{name:'قسم الخدمات الصيدلانية',loginName:'صيدلية مجمع العيادات الطبية',clinics:DEF_CLINICS.slice(),expiryDays:90,source:'المستودع الطبي'}};
 const ST={hrYear:'',hrMonth:(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')})(),tab:'dash',q:'',cat:'',invBy:lsGet('ph_invBy')||'generic',filter:'all',dq:'',cart:[],dtype:'patient',patient:'',fileNo:'',clinic:'',doctor:'',rxNo:'',note:'',period:'30',logType:'all',logPeriod:'30',logQ:'',pharmacist:lsGet('ph_pharmacist')};
 let db=null,mode='loading',loadedOnce=false;
+/* data version: bumped whenever the data changes; heavy calculations are reused until it does (and at most for 10 minutes) */
+let DV=0;const DVC=new Map();const bumpDV=()=>{DV++};
+function dvMemo(key,f){const e=DVC.get(key),now=Date.now();if(e&&e.v===DV&&now-e.t<6e5)return e.r;const r=f();DVC.set(key,{v:DV,t:now,r});return r}
 const COLS=['items','moves','accounts','tasks','duty','temps','sched','leaves','evals','hrcfg','lvfiles','rx','forms','rxarc','visits','pwreq','itemdel','ooh','pmits','rem'];
 
 /* ---------- storage ---------- */
@@ -968,9 +971,9 @@ let ERSYNC=0;async function erSync(col,id,obj){if(ERSYNC)return;ERSYNC=1;try{
   if(col==='sched'&&/^\d{4}-\d\d-\d\d$/.test(id)&&obj&&obj.er){const y=id.slice(0,4),d=S.ooh&&S.ooh.get(y);if(d&&d.days&&id in d.days&&d.days[id]!==obj.er)await upd('ooh',y,{days:{...d.days,[id]:obj.er},at:new Date().toISOString(),by:accName(SESSION)})}
   if(col==='ooh'&&obj&&obj.days){for(const [k,u] of Object.entries(obj.days)){const sd=S.sched.get(k);if(sd&&sd.er&&sd.er!==u){const sw=x=>x===u?sd.er:x===sd.er?u:x;const nd={};Object.keys(sd).forEach(key=>{if(key==='id')return;const v=sd[key];nd[key]=key!=='er'&&SLOTS.some(([z])=>z===key)?(Array.isArray(v)?[...new Set(v.map(sw))]:sw(v)):v});nd.er=u;await put('sched',k,nd)}}}
 }catch(e){}finally{ERSYNC=0}}
-async function put(col,id,obj){if(mode==='cloud'||mode==='offline'){await db.collection(col).doc(id).set(clean(obj));S[col].set(id,{...obj,id})}else{S[col].set(id,{...obj,id});saveLocal()}render();if(col==='sched')await erSync(col,id,obj)}
-async function upd(col,id,patch){if(mode==='cloud'||mode==='offline'){await db.collection(col).doc(id).update(patch);const o=S[col].get(id);if(o)S[col].set(id,{...o,...patch})}else{const o=S[col].get(id);if(o){Object.assign(o,patch);saveLocal()}}render();if(col==='ooh'||col==='sched')await erSync(col,id,col==='sched'?{...(S.sched.get(id)||{}),...patch}:patch)}
-async function del(col,id){if(mode==='cloud'||mode==='offline'){await db.collection(col).doc(id).delete();S[col].delete(id)}else{S[col].delete(id);saveLocal()}render()}
+async function put(col,id,obj){bumpDV();if(mode==='cloud'||mode==='offline'){await db.collection(col).doc(id).set(clean(obj));S[col].set(id,{...obj,id})}else{S[col].set(id,{...obj,id});saveLocal()}render();if(col==='sched')await erSync(col,id,obj)}
+async function upd(col,id,patch){bumpDV();if(mode==='cloud'||mode==='offline'){await db.collection(col).doc(id).update(patch);const o=S[col].get(id);if(o)S[col].set(id,{...o,...patch})}else{const o=S[col].get(id);if(o){Object.assign(o,patch);saveLocal()}}render();if(col==='ooh'||col==='sched')await erSync(col,id,col==='sched'?{...(S.sched.get(id)||{}),...patch}:patch)}
+async function del(col,id){bumpDV();if(mode==='cloud'||mode==='offline'){await db.collection(col).doc(id).delete();S[col].delete(id)}else{S[col].delete(id);saveLocal()}render()}
 async function saveSettings(o){if(mode==='cloud'||mode==='offline'){await db.doc('settings/gov').set(o)}setSettings(o);if(mode==='local')saveLocal();render()}
 async function safe(fn){try{await fn();return true}catch(e){toast(errMsg(e));return false}}
 
@@ -990,7 +993,7 @@ async function init(){
   const pending=new Set(COLS.filter(c=>c!=='lvfiles'&&c!=='visits'));
   const timer=setTimeout(()=>{if(pending.size){mode='offline';setStatus()}},10000);
   COLS.filter(c=>c!=='lvfiles'&&c!=='visits').forEach(c=>db.collection(c).onSnapshot(snap=>{
-    S[c]=new Map(snap.docs.map(x=>[x.id,{...x.data(),id:x.id}]));loadedCols.add(c);if(c==='accounts'){checkSession();renderNav()}
+    S[c]=new Map(snap.docs.map(x=>[x.id,{...x.data(),id:x.id}]));bumpDV();loadedCols.add(c);if(c==='accounts'){checkSession();renderNav()}
     if(!snap.metadata.fromCache){pending.delete(c);if(!pending.size){clearTimeout(timer);if(mode==='offline'){mode='cloud';setStatus()}}}
     loadedOnce=true;schedRender();
   },()=>{pending.delete(c);clearTimeout(timer);toast('تعذّر تحميل البيانات')}));
@@ -1027,13 +1030,13 @@ const altsOf=it=>(Array.isArray(it&&it.alts)?it.alts:[]).filter(a=>a&&a!==it.id&
 /* gk: an item taken out of its same-generic group by hand keeps a group of its own */
 const baseKey=x=>x.gk||genKey(x)||('#'+x.id);
 const grpKey=it=>{genGroups();return GCACHE.ids.get(it.id)||baseKey(it)};
-function genGroups(){const now=Date.now();if(GCACHE.m&&now-GCACHE.t<300)return GCACHE.m;const m=new Map();
+function genGroups(){const now=Date.now();if(GCACHE.m&&(GCACHE.v===DV||now-GCACHE.t<300))return GCACHE.m;const m=new Map();
   const par=new Map(),fd=k=>{while(par.has(k)&&par.get(k)!==k){const p=par.get(par.get(k))||par.get(k);par.set(k,p);k=p}return k},un=(a,b)=>{a=fd(a);b=fd(b);if(a!==b)par.set(b,a)};
   for(const x of S.items.values())for(const a of altsOf(x))un(baseKey(x),baseKey(S.items.get(a)));
   const ids=new Map();
   for(const x of S.items.values()){const k=fd(baseKey(x));ids.set(x.id,k);const o=m.get(k)||{q:0,min:0,its:[]};o.q+=usableOf(x);if(!x.hidden)o.min=Math.max(o.min,int(x.minQty));o.its.push(x);m.set(k,o)}
   for(const o of m.values()){const l=o.its.filter(x=>!x.hidden).sort((a,b)=>usableOf(b)-usableOf(a)||String(a.id).localeCompare(String(b.id)))[0];o.lead=l?l.id:null}
-  GCACHE={t:now,m,ids};return m}
+  GCACHE={t:now,m,ids,v:DV};return m}
 const genAlts=it=>{const k=grpKey(it);const g=genGroups().get(k);return g?g.its.filter(x=>x.id!==it.id&&usableOf(x)>0):[]};
 const genQty=it=>{const k=grpKey(it);const g=k&&genGroups().get(k);return g?g.q:usableOf(it)};
 const isLow=it=>{if(it.hidden)return false;if(usableOf(it)>int(it.minQty))return false;
@@ -1110,7 +1113,8 @@ function movesIn(period,types){
   const n=num(period);const from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-(n-1));
   return all.filter(m=>new Date(m.date)>=from);
 }
-function consumption(period){const agg={};movesIn(period,OUT_TYPES.concat(['adjust'])).filter(m=>m.reason!=='نقل تشغيلة').forEach(m=>(Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=m.type==='adjust'?(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+Math.max(0,-num(p.q)),0):int(l.qty);if(q)agg[l.mid]=(agg[l.mid]||0)+q}));return agg}
+function consumption(period){return dvMemo('consumption|'+[period].join('|'),()=>consumption0(period))}
+function consumption0(period){const agg={};movesIn(period,OUT_TYPES.concat(['adjust'])).filter(m=>m.reason!=='نقل تشغيلة').forEach(m=>(Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=m.type==='adjust'?(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+Math.max(0,-num(p.q)),0):int(l.qty);if(q)agg[l.mid]=(agg[l.mid]||0)+q}));return agg}
 
 /* ---------- strategic-plan KPIs: computed from the system's own data, with manual entries where no data source exists ---------- */
 const KPI_T={err:1,sat:90,exp:5,train:4,res:1};
@@ -1190,7 +1194,8 @@ function kpiRep(p,v){const rows=kpiRows(p,v);
 }
 /* ---------- slow-moving and dead stock ---------- */
 /* per item: units used in the last N days, date of last use, and how long the stock would last at the 90-day rate */
-function slowData(days){
+function slowData(days){return dvMemo('slowData|'+[days].join('|'),()=>slowData0(days))}
+function slowData0(days){
   const now=Date.now(),cut=now-days*864e5,cut90=now-90*864e5;const used={},used90={},last={};let first=null;
   [...S.moves.values()].forEach(m=>{if(m.cancelled)return;const t=new Date(m.date).getTime();if(!isFinite(t))return;if(first===null||t<first)first=t;
     if(!OUT_TYPES.includes(m.type)&&m.type!=='adjust')return;if(m.reason==='نقل تشغيلة')return;
@@ -1458,7 +1463,8 @@ function rxTitle(){const [a,b]=rxRange(),p=ST.rxP||'day',d=new Date(a+'T00:00:00
   if(p==='day')return d.toLocaleDateString(LOC,{weekday:'long'})+' '+fmtDate(a);
   if(p==='week'){if(ST.rxCR)return fmtDate(ST.rxCR[0])+' - '+fmtDate(ST.rxCR[1]);const e=new Date(a+'T00:00:00');e.setDate(e.getDate()+4);return fmtDate(a)+' - '+fmtDate(dayKey(e))}
   if(p==='month')return d.toLocaleDateString(LOC,{month:'long',year:'numeric'});return String(d.getFullYear())}
-function rxTotals(a,b){const t={};let days=0;[...S.rx.values()].filter(r=>r.date>=a&&r.date<=b).forEach(r=>{let any=false;Object.entries(r.counts||{}).forEach(([u,n])=>{n=num(n);if(n>0){t[u]=(t[u]||0)+n;any=true}});if(any)days++});return {t,days}}
+function rxTotals(a,b){return dvMemo('rxTotals|'+[a,b].join('|'),()=>rxTotals0(a,b))}
+function rxTotals0(a,b){const t={};let days=0;[...S.rx.values()].filter(r=>r.date>=a&&r.date<=b).forEach(r=>{let any=false;Object.entries(r.counts||{}).forEach(([u,n])=>{n=num(n);if(n>0){t[u]=(t[u]||0)+n;any=true}});if(any)days++});return {t,days}}
 /* one pharmacist's prescriptions: by day (a month), by month (a year) or by year */
 const rxEmpChips=()=>{const staff=[...new Set([...hrStaff(),...[...S.rx.values()].flatMap(r=>Object.keys(r.counts||{}))])].filter(u=>u!==RXF&&accName(u));
   return '<div class="chips" style="padding-top:0"><button class="chip'+(!ST.rxU?' on':'')+'" data-act="rxU" data-id="">👥 كل الصيادلة</button>'+staff.map(u=>'<button class="chip'+(ST.rxU===u?' on':'')+'" data-act="rxU" data-id="'+esc(u)+'">'+esc(accName(u))+'</button>').join('')+'</div>'};
@@ -3314,7 +3320,7 @@ function renderNav(){
 }
 /* data-driven refreshes: coalesced for 150 ms, and held back while a window is open or the app is in the background
    (the page under an open window is redrawn once when it closes) */
-let RQ=0,RPEND=false;function schedRender(){if(document.hidden||DRAG||LPW||!$('#modal').classList.contains('hidden')){RPEND=true;return}if(RQ)return;RQ=setTimeout(()=>{RQ=0;render()},150)}
+const IOSW=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let RQ=0,RPEND=false;function schedRender(){if(document.hidden||DRAG||LPW||!$('#modal').classList.contains('hidden')){RPEND=true;return}if(RQ)return;RQ=setTimeout(()=>{RQ=0;render()},IOSW?300:150)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&RPEND)schedRender()});
 function render(){if(DRAG){RPEND=true;return}const _t0=performance.now();try{render0()}finally{const ms=performance.now()-_t0;if(ms>250){try{const a=JSON.parse(localStorage.getItem('ph_perf')||'[]');a.unshift({tab:ST.tab+(ST.hrTab&&ST.tab==='hr'?'/'+ST.hrTab:'')+(ST.schedSub&&ST.tab==='sched'?'/'+ST.schedSub:''),ms:Math.round(ms),at:new Date().toISOString()});localStorage.setItem('ph_perf',JSON.stringify(a.slice(0,20)))}catch(e){}}}}
 function render0(){if(RQ){clearTimeout(RQ);RQ=0}RPEND=false;MEMO=new WeakMap();GCACHE.m=null;queueMicrotask(updNavBadge);
@@ -3381,7 +3387,8 @@ const expThisMonth=it=>batches(it).filter(b=>b.q>0&&b.exp&&daysTo(b.exp)>=0&&b.e
 /* quantities dispensed per item (to patients and clinics) between two days */
 /* consumption = dispensing + the weekly «استهلاك من ملف» imports (only their decreases) */
 const isFileCons=x=>x&&x.type==='adjust'&&x.reason==='استهلاك من ملف';
-function topDispensed(a,b){const m=new Map();[...S.moves.values()].filter(x=>!x.cancelled&&(OUT_TYPES.includes(x.type)||isFileCons(x))).forEach(x=>{const d=dayKey(new Date(x.date||0));if(d<a||d>b)return;const fc=isFileCons(x);
+function topDispensed(a,b){return dvMemo('topDispensed|'+[a,b].join('|'),()=>topDispensed0(a,b))}
+function topDispensed0(a,b){const m=new Map();[...S.moves.values()].filter(x=>!x.cancelled&&(OUT_TYPES.includes(x.type)||isFileCons(x))).forEach(x=>{const d=dayKey(new Date(x.date||0));if(d<a||d>b)return;const fc=isFileCons(x);
   (Array.isArray(x.items)?x.items:[]).forEach(l=>{if(!l.mid)return;const q=fc?-(l.parts||[]).reduce((s,p)=>s+Math.min(0,num(p.q)),0):num(l.qty);if(q<=0)return;const o=m.get(l.mid)||{mid:l.mid,name:l.name,unit:l.unit,q:0,n:0};o.q+=q;o.n++;m.set(l.mid,o)})});
   return [...m.values()].sort((x,y)=>y.q-x.q)}
 const TOPP=[['week','هذا الأسبوع'],['month','هذا الشهر'],['m3','آخر 3 أشهر']];
@@ -3392,7 +3399,8 @@ function topModal(p){p=p||'week';const [a,b]=topRange(p),arr=topDispensed(a,b).s
     '<div class="foot"><button class="btn" data-act="closeModal">إغلاق</button></div>',sh=>sh.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>topModal(b.dataset.tp)))}
 function pmMyCard(){if(!SESSION)return '';const mk=hmk(todayKey()),cfg=pmCfg(),s=pmUsed(SESSION,mk,'self'),g=pmUsed(SESSION,mk,'mgr');const mine=pmMine().filter(x=>hmk(x.date)===mk||x.status==='pending').slice(0,3);
   return '<div class="card"><div class="alert-h"><span>⏱ استئذاناتي — '+hmkLabel(mk)+'</span></div><div class="small" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:2px 2px 6px"><div>شخصي: المتبقي <b>'+fmtH(Math.max(0,cfg.self*60-s))+'</b></div><div>طارئ: المتبقي <b>'+fmtH(Math.max(0,cfg.mgr*60-g))+'</b></div></div><div class="list">'+(mine.length?mine.map(pmRow).join(''):'<div class="empty">لا توجد استئذانات هذا الشهر</div>')+'</div></div>'}
-function busyStats(months){const end=todayKey(),d0=new Date();d0.setMonth(d0.getMonth()-months);const start=dayKey(d0);
+function busyStats(months){return dvMemo('busyStats|'+[months].join('|'),()=>busyStats0(months))}
+function busyStats0(months){const end=todayKey(),d0=new Date();d0.setMonth(d0.getMonth()-months);const start=dayKey(d0);
   const sum=[[],[],[],[],[]],wk={};
   for(const r of S.rx.values()){if(!r||!r.date||r.date<start||r.date>end)continue;const h=g2h(r.date);if(h&&h[1]===9)continue;
     const t=Object.values(r.counts||{}).reduce((a,b)=>a+num(b),0);if(t<10)continue;const dt=new Date(r.date+'T12:00:00'),wd=dt.getDay();if(wd>4)continue;sum[wd].push(t);
@@ -4163,7 +4171,8 @@ function reportModal(build){
 }
 /* order from the medical store: weekly use (last 90 days) × (weeks to cover + supply time), never below twice the minimum */
 const needCfg=()=>({cover:8,lead:14,...(S.hrcfg.get('needcfg')||{})});
-function needCalc(){const cons=consumption('90'),c=needCfg();
+function needCalc(){return dvMemo('needCalc|'+[].join('|'),()=>needCalc0())}
+function needCalc0(){const cons=consumption('90'),c=needCfg();
   const grp=new Map();items().forEach(it=>{const k=grpKey(it);const g=grp.get(k)||{its:[],av:0,wk:0,min:0};g.its.push(it);g.av+=usableOf(it);g.wk+=(cons[it.id]||0)/(90/7);if(!it.hidden)g.min=Math.max(g.min,int(it.minQty));grp.set(k,g)});
   return [...grp.values()].filter(g=>g.its.some(x=>!x.hidden)).map(g=>{const vis=g.its.filter(x=>!x.hidden);const it=vis.slice().sort((a,b)=>usableOf(b)-usableOf(a)||(cons[b.id]||0)-(cons[a.id]||0))[0];
     const rop=Math.ceil(g.wk*c.lead/7)+g.min,target=Math.max(g.min*2,Math.ceil(g.wk*(c.cover+c.lead/7)));
