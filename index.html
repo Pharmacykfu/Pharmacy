@@ -1581,12 +1581,13 @@ function rxRepModal(){
     openModal('<h3>💊 تقرير الوصفات المصروفة'+X+'</h3><div class="chips" style="padding-top:0">'+RXP.map(([k,l])=>'<button class="chip '+(p===k?'on':'')+'" data-rp="'+k+'">'+l+'</button>').join('')+'</div>'+
       '<div class="form" style="margin-top:8px">'+inp+'</div>'+
       '<div class="note small">الفترة: <b>'+esc(title)+'</b> · الإجمالي <b>'+total.toLocaleString(LOC)+'</b> وصفة · أيام مسجّلة: '+days+(last?'<br>آخر يوم مسجّل: '+fmtDate(last):'')+'</div>'+
-      '<div class="foot"><button class="btn pri" id="rrp">📄 تنزيل PDF</button><button class="btn pri" id="rri">🖼 صورة عالية الجودة</button><button class="btn" data-act="closeModal">إغلاق</button></div><p class="small muted">لإرسال الصورة بكامل جودتها في واتساب أرسلها كـ«مستند».</p>',
+      '<div class="foot"><button class="btn pri" id="rrp">📄 تنزيل PDF</button>'+(/Android/i.test(navigator.userAgent)?'<button class="btn pri" id="rri">🖼 حفظ صورة في الجهاز</button><button class="btn" id="rrs">📤 مشاركة الصورة</button>':'<button class="btn pri" id="rri">🖼 صورة عالية الجودة</button>')+'<button class="btn" data-act="closeModal">إغلاق</button></div><p class="small muted">لإرسال الصورة بكامل جودتها في واتساب أرسلها كـ«مستند».</p>',
     sh=>{sh.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{p=b.dataset.rp;draw()});
       const on=(id,fn)=>{const el=sh.querySelector('#'+id);if(el)el.addEventListener('change',e=>{if(e.target.value){fn(e.target.value);draw()}})};
       on('rr_day',x=>v.day=x);on('rr_wf',x=>{v.wf=x;if(v.wt<x)v.wt=x});on('rr_wt',x=>v.wt=x<v.wf?v.wf:x);on('rr_month',x=>v.month=x);on('rr_year',x=>v.year=x);
       sh.querySelector('#rrp').onclick=async e=>{const doc=withP(()=>rxRepDoc());await downloadPdf(doc,e.currentTarget);closeModal()};
-      sh.querySelector('#rri').onclick=async e=>{const doc=withP(()=>rxRepDoc());const nm=withP(()=>rxTitle());await saveImages(doc,'تقرير الوصفات - '+nm.replace(/\//g,'-'),e.currentTarget);closeModal()}})};
+      sh.querySelector('#rri').onclick=async e=>{const doc=withP(()=>rxRepDoc());const nm=withP(()=>rxTitle());await saveImages(doc,'تقرير الوصفات - '+nm.replace(/\//g,'-'),e.currentTarget,/Android/i.test(navigator.userAgent)?'save':'');closeModal()};
+      const rs=sh.querySelector('#rrs');if(rs)rs.onclick=async e=>{const doc=withP(()=>rxRepDoc());const nm=withP(()=>rxTitle());await saveImages(doc,'تقرير الوصفات - '+nm.replace(/\//g,'-'),e.currentTarget,'share');closeModal()}})};
   draw();
 }
 function rxRepDoc(){
