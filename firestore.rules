@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function owner() { return signed() && request.auth.token.email == 'salem-rq@hotmail.com'; }
+    function uidPath() { return /databases/$(database)/documents/uids/$(request.auth.uid); }
+    function myU() { return get(uidPath()).data.u; }
+    function acc() { return get(/databases/$(database)/documents/accounts/$(myU())).data; }
+    function staff() { return owner() || (signed() && exists(uidPath()) && acc().get('active', true) != false); }
+    function admin() { return owner() || (staff() && acc().role == 'admin'); }
+
+    match /uids/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || staff());
+      allow create: if signed() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && ((owner() && request.resource.data.u == 'sabuardhyn')
+            || get(/databases/$(database)/documents/invites/$(request.auth.token.email)).data.u == request.resource.data.u);
+      allow update, delete: if admin();
+    }
+    match /invites/{em} {
+      allow read: if (signed() && request.auth.token.email == em) || staff();
+      allow write: if admin();
+    }
+    match /accounts/{u} {
+      allow read: if staff();
+      allow create, delete: if admin();
+      allow update: if admin() || (staff() && myU() == u
+        && request.resource.data.get('role', '') == resource.data.get('role', '')
+        && request.resource.data.get('perms', {}) == resource.data.get('perms', {})
+        && request.resource.data.get('active', true) == resource.data.get('active', true)
+        && request.resource.data.get('email', '') == resource.data.get('email', ''));
+    }
+    match /{col}/{doc=**} {
+      allow read, write: if staff() && !(col in ['uids', 'invites', 'accounts']);
+    }
+  }
+}
