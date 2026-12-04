@@ -4463,7 +4463,7 @@ async function renderPdf(rep){
   const gridRow=(yy,h,col)=>{if(rep.grid===false)return;ctx.save();ctx.strokeStyle=col||'#111';ctx.lineWidth=2.6;widths.forEach((w,i)=>{const cw=w*CW;const x=EN?PW-colX[i]:colX[i]-cw;ctx.strokeRect(x,yy,cw,h)});ctx.restore()};
   const pages=[];let ctx,y;
   const font=(sz,wt)=>{ctx.font=(wt||400)+' '+sz+'px '+F};
-  const txt=(s,x,yy,align,color)=>{s=tr(String(s));align=align||'right';if(EN){x=PW-x;align=align==='right'?'left':align==='left'?'right':align}ctx.fillStyle=color||'#000';ctx.textAlign=align;
+  const txt=(s,x,yy,align,color)=>{s=tr(String(s)).replace(/\u200b/g,'');align=align||'right';if(EN){x=PW-x;align=align==='right'?'left':align==='left'?'right':align}ctx.fillStyle=color||'#000';ctx.textAlign=align;
     /* a date range «start – end»: in Arabic the start sits on the right */if(!EN)s=s.replace(/(\d{4}\/\d{1,2}(?:\/\d{1,2})?)\s*([–\-—]|إلى)\s*(\d{4}\/\d{1,2}(?:\/\d{1,2})?)/g,'$1 \u200F$2\u200F $3');const lat=!/[\u0600-\u06FF\u200F]/.test(s);const d0=ctx.direction;if(lat)ctx.direction='ltr';ctx.fillText(s,x,yy);
     if(s.trim()){const c=ctx.canvas,w=ctx.measureText(s).width,fs=parseFloat((ctx.font.match(/(\d+(?:\.\d+)?)px/)||[0,20])[1]);(c._tx=c._tx||[]).push({s:s.replace(/\u200F/g,''),x:align==='right'?x-w:align==='center'?x-w/2:x,y:yy,w,fs});c._pw=PW;c._ph=PH}ctx.direction=d0};
   function wrap(s,maxW){if(String(s??'').includes('\n'))return String(s).split('\n').flatMap(x=>wrap(x,maxW));s=String(s??'').replace(/\/(?=\S)/g,'/\u200b');let words=s.split(/\s+/);const out=[];let cur='';
