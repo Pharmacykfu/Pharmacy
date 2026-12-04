@@ -1383,7 +1383,7 @@ function myAccountModal(){
   openModal('<h3>حسابي'+X+'</h3><p style="margin:0"><b>'+esc(a.displayName||a.username)+'</b> <span class="muted small" dir="ltr">@'+esc(a.username)+'</span></p><p class="muted small">'+esc(a.role==='admin'?'مدير':(a.title||'موظف'))+'</p><div>'+permBadges(a)+'</div>'+
    '<div class="foot"><button class="btn danger" id="lo">تسجيل الخروج</button></div>',sh=>{sh.querySelector('#lo').onclick=()=>logout('تم تسجيل الخروج')});
 }
-const ACT_PERM={ctlReg:'mgr',rqNew:'mgr',rqAtt:'mgr',oohCalcSave:'mgr',oohCalcReset:'mgr',pmNew:'hr',pmCfg:'hr',pmPdf:'hr',pmNewFor:'hr',printCur:'reports',rxGo:'hr',goInvPrint:'reports',pwDismiss:'mgr',kpi:'reports',repSlow:'reports',newTask:'hr',rxRepM:'hr',rxLast:'hr',rxImport:'hr',rxP:'hr',rxU:'hr',rxEP:'hr',rxEMo:'hr',rxEYr:'hr',rxENav:'hr',rxNav:'hr',rxEdit:'hr',rxRep:'hr',rxDel:'hr',hrTaskF:'hr',hrTab:'hr',leaveEdit:'hr',hrCfg:'hr',leaveRep:'hr',leaveImp:'hr',lvEmp:'hr',lvNewFor:'hr',evalEdit:'hr',perfRep:'hr',schedEdit:'mgr',schedAuto:'mgr',schedClear:'mgr',schedCfg:'mgr',tempLog:'reports',dutyPlan:'hr',importCount:'stockOut',pdfList:'reports',printList:'reports',newItem:'items',receive:'receive',repNeed:'reports',repExpiry:'reports',repStock:'reports',repCons:'reports',settings:'mgr',demo:'mgr',newUser:'mgr',editUser:'mgr'};
+const ACT_PERM={rxDayGo:'hr',ctlReg:'mgr',rqNew:'mgr',rqAtt:'mgr',oohCalcSave:'mgr',oohCalcReset:'mgr',pmNew:'hr',pmCfg:'hr',pmPdf:'hr',pmNewFor:'hr',printCur:'reports',rxGo:'hr',goInvPrint:'reports',pwDismiss:'mgr',kpi:'reports',repSlow:'reports',newTask:'hr',rxRepM:'hr',rxLast:'hr',rxImport:'hr',rxP:'hr',rxU:'hr',rxEP:'hr',rxEMo:'hr',rxEYr:'hr',rxENav:'hr',rxNav:'hr',rxEdit:'hr',rxRep:'hr',rxDel:'hr',hrTaskF:'hr',hrTab:'hr',leaveEdit:'hr',hrCfg:'hr',leaveRep:'hr',leaveImp:'hr',lvEmp:'hr',lvNewFor:'hr',evalEdit:'hr',perfRep:'hr',schedEdit:'mgr',schedAuto:'mgr',schedClear:'mgr',schedCfg:'mgr',tempLog:'reports',dutyPlan:'hr',importCount:'stockOut',pdfList:'reports',printList:'reports',newItem:'items',receive:'receive',repNeed:'reports',repExpiry:'reports',repStock:'reports',repCons:'reports',settings:'mgr',demo:'mgr',newUser:'mgr',editUser:'mgr'};
 
 /* ---------- staff leaves & performance (manager + 'hr' permission) ---------- */
 const LTYPES=[['annual','اعتيادية'],['sick','مرضية'],['emergency','اضطرارية'],['maternity','أمومة'],['escort','مرافق'],['duty','دورة / مهمة رسمية'],['other','أخرى']];
@@ -3371,7 +3371,7 @@ function vToday(){
   const cw=dutyFor(k,'consumption');if(isMgr()||cw===u){const m=consDoneThisWeek();chip('📥','استيراد الاستهلاك',m?'تم هذا الأسبوع ✓':'مطلوب هذا الأسبوع','consTask','',m?'ok':(new Date().getDay()>=3?'warn':''))}
   const myOpen=[...S.tasks.values()].filter(t=>t.assignee===u&&t.status!=='done').length;chip('📋','مهامي المفتوحة',String(myOpen),'tab','tasks',myOpen?'':'ok');
   if(P('hr')){const lastK=(()=>{const x=new Date(k+'T12:00:00');for(let i=0;i<7;i++){x.setDate(x.getDate()-1);const kk=dayKey(x);if(!isWeekend(kk))return kk}})();const t=Object.values(rxDay(lastK)).reduce((a,b)=>a+num(b),0);
-    chip('💊','وصفات '+(new Date(lastK+'T00:00:00').toLocaleDateString(LOC,{weekday:'long'})),t?t.toLocaleString(LOC):'لم تُسجَّل','tab','tasks',t?'':'warn')}
+    chip('💊','وصفات '+(new Date(lastK+'T00:00:00').toLocaleDateString(LOC,{weekday:'long'})),t?t.toLocaleString(LOC):'لم تُسجَّل','rxDayGo',lastK,t?'':'warn')}
   /* suggestions: the few things most worth doing now */
   const sg=[];const its=items();
   const expd=its.filter(it=>expiredQty(it)>0).length;if(expd)sg.push(['🗑','يوجد '+expd+' صنف بها تشغيلات منتهية — اسحبها من الرف وسجّل الإتلاف','goInv','expired']);
@@ -4812,7 +4812,7 @@ function scanResult(box,raw){const g=gs1Parse(raw);const vis=String(raw).replace
     box.querySelector('#scl').innerHTML=r.map(x=>'<div class="row" data-pick="'+esc(x.id)+'" style="cursor:pointer"><div class="main"><div class="t">'+esc(itemLabel(x))+'</div><div class="s">'+esc(x.generic||'')+'</div></div></div>').join('')||'<div class="muted small" style="padding:8px">لا نتائج</div>';
     box.querySelectorAll('[data-pick]').forEach(r=>r.onclick=async()=>{const x=S.items.get(r.dataset.pick);await upd('items',x.id,{gtins:[...new Set([...(x.gtins||[]),g.gtin])]});toast('تم ربط الباركود بـ '+itemLabel(x));scanResult(box,raw)})};
   q.oninput=list;list()}
-Object.assign(A,{scan:()=>scanModal()});
+Object.assign(A,{scan:()=>scanModal(),rxDayGo:id=>{ST.tab='tasks';ST.taskSub='rx';ST.rxD=id;ST.rxP='day';renderNav();render();window.scrollTo(0,0)}});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const f=A[t.dataset.act];if(f){e.preventDefault();const need=ACT_PERM[t.dataset.act];if(need&&!(need==='mgr'?isMgr():P(need))){toast('ليست لديك صلاحية لهذا الإجراء');return}f(t.dataset.id,t)}});
 $('#main').addEventListener('input',e=>{
   const t=e.target;
