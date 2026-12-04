@@ -269,7 +269,7 @@ async function claim(user){if(claimed)return;gate('<p style="text-align:center">
   catch(x){showMsg('تعذّر الدخول: '+(x&&x.code==='permission-denied'?'ليست لديك صلاحية — راجع مدير الصيدلية':(x&&x.message||'')))}}
 function finish(){claimed=true;try{sessionStorage.setItem('ph_session',FBME.u)}catch(e){}if(G)G.style.display='none';READY()}
 /* first run: the owner moves all data from the backup file made in the Claude version */
-const nap=()=>new Promise(r=>setTimeout(r,0));
+const TE=new TextEncoder();const nap=()=>new Promise(r=>setTimeout(r,0));
 function showImport(again){gate('<p><b>'+(again?'إعادة الاستيراد':'أول تشغيل')+':</b> اختر ملف «النسخة الكاملة للنقل» اللي نزّلته من نسخة Claude (الإعدادات ← تنزيل نسخة كاملة للنقل).'+(again?'<br>السجلات الموجودة بنفس الرقم تُستبدل بما في الملف، والباقي لا يتأثر.':'')+'</p><label style="display:block"><input type="file" id="fi" accept=".json,application/json"></label><div class="er" id="er"></div><button class="g" id="sk">'+(again?'إلغاء':'بدء بدون بيانات')+'</button>');
   $g('#sk').onclick=()=>again?(G.style.display='none'):finish();
   $g('#fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;const out=$g('#er');
@@ -278,8 +278,8 @@ function showImport(again){gate('<p><b>'+(again?'إعادة الاستيراد':
       for(const [p,d] of Object.entries(o.docs||{}))jobs.push(['c',p,d]);
       let done=0,bad=[];const total=jobs.length+Object.keys(o.blobs||{}).length;
       let b=fs.batch(),n=0,bytes=0;const flush=async()=>{if(!n)return;await b.commit();b=fs.batch();n=0;bytes=0};
-      for(const [,p,d] of jobs){await nap();const ed=enc(d);const sz=JSON.stringify(ed).length;if(sz>1000000){bad.push(p);done++;continue}
-        if(n>=300||bytes+sz>7000000)await flush();b.set(fs.doc(p),ed);n++;bytes+=sz;done++;if(done%50===0)out.innerHTML='<span class="ok">جارٍ النقل '+done+'/'+total+'…</span>'}
+      for(const [,p,d] of jobs){await nap();const ed=enc(d);const sz=TE.encode(JSON.stringify(ed)).length;if(sz>1040000){bad.push(p);done++;continue}
+        if(n>=200||bytes+sz>4000000)await flush();b.set(fs.doc(p),ed);n++;bytes+=sz;done++;if(done%50===0)out.innerHTML='<span class="ok">جارٍ النقل '+done+'/'+total+'…</span>'}
       await flush();
       for(const [id,x] of Object.entries(o.blobs||{})){try{await blobPut(id,x.data,x.type,0)}catch(e){bad.push('blob '+id)}done++;out.innerHTML='<span class="ok">جارٍ نقل المرفقات '+done+'/'+total+'…</span>'}
       out.innerHTML='<span class="ok">تم نقل '+(done-bad.length)+' سجل ✓</span>'+(bad.length?'<br>تعذّر: '+bad.join('، '):'');
