@@ -3693,7 +3693,7 @@ function vRep(){
    '<div class="grid stats" style="margin-top:10px">'+stat('عمليات الاستلام',rcv.length)+stat('الوحدات المستلمة',rcvUnits)+stat('الوحدات المستهلكة',Object.values(cons).reduce((a,b)=>a+b,0))+stat('إتلاف وإرجاع',outs.length)+'</div>'+
    '<div class="sec"><div class="card" data-act="kpi" style="cursor:pointer;padding:14px;background:var(--brand-soft);display:flex;align-items:center;gap:12px"><div style="font-size:30px">📊</div><div style="flex:1"><div class="t" style="font-weight:700">مؤشرات الخطة الاستراتيجية</div><div class="small muted">الأخطاء الدوائية · رضا المرضى · الأدوية المنتهية · التدريب · الأبحاث — مقارنة بالأهداف السنوية</div></div><div>‹</div></div></div>'+
    '<div class="sec"><div class="sec-h"><h2>تقارير جاهزة</h2></div><div class="card"><div class="list">'+
-     '<div class="row" data-act="monthRep"><div class="main"><div class="t">📑 التقرير الشهري للإدارة</div><div class="s">الوصفات والإنتاجية والمخزون والمراقَبة والحرارة والإجازات — PDF واحد</div></div><div class="end">‹</div></div>'+
+     '<div class="row" data-act="monthRep"><div class="main"><div class="t">📑 التقرير الشهري للإدارة</div><div class="s">الوصفات والإنتاجية والأكثر صرفاً والإجازات — PDF واحد</div></div><div class="end">‹</div></div>'+
      '<div class="row" data-act="repNeed"><div class="main"><div class="t">🛒 طلب احتياج من المستودع</div><div class="s">حسب معدل الصرف ومدة التوريد — الكمية المطلوبة لكل صنف</div></div><div class="end">‹</div></div>'+
      (isMgr()?'<div class="row" data-act="needCfg"><div class="main"><div class="t">⚙ إعدادات طلب الاحتياج</div><div class="s">أسابيع التغطية ('+needCfg().cover+') ومدة التوريد ('+needCfg().lead+' يوم)</div></div><div class="end">‹</div></div>':'')+
      '<div class="row" data-act="repShortDocs"><div class="main"><div class="t">👨‍⚕️ النواقص وبدائلها للأطباء</div><div class="s">قائمة تُرسل للعيادات: الناقص الحين وما يُصرف بدله</div></div><div class="end">‹</div></div>'+
@@ -4344,18 +4344,9 @@ function monthRepModal(ym){const t=new Date();t.setDate(1);t.setMonth(t.getMonth
   const {t:rt,days}=rxTotals(a,b);const tot=Object.values(rt).reduce((x,z)=>x+z,0);
   sec('💊 الوصفات');row('إجمالي الوصفات المصروفة',tot.toLocaleString('en'));row('أيام الدوام المسجّلة',days);row('متوسط الوصفات في اليوم',days?Math.round(tot/days):'—');
   Object.keys(rt).filter(u=>u!==RXF&&rt[u]>0).sort((x,z)=>rt[z]-rt[x]).forEach(u=>row('  '+accName(u),rt[u].toLocaleString('en')+' ('+Math.round(rt[u]/Math.max(1,tot)*100)+'%)'));
-  const ms=[...S.moves.values()].filter(m=>!m.cancelled&&m.date&&dayKey(new Date(m.date))>=a&&dayKey(new Date(m.date))<=b);
-  const cons={};ms.filter(m=>OUT_TYPES.includes(m.type)||m.reason==='استهلاك من ملف').forEach(m=>(m.items||[]).forEach(l=>{const q=m.type==='adjust'?(l.parts||[]).reduce((x,p)=>x+Math.max(0,-num(p.q)),0):int(l.qty);if(q)cons[l.mid]=(cons[l.mid]||0)+q}));
-  sec('📦 المخزون');row('عمليات الاستلام من المستودع',ms.filter(m=>m.type==='receive').length);row('عمليات الإتلاف',ms.filter(m=>m.type==='damage').length);row('الإرجاع للمستودع',ms.filter(m=>m.type==='returnStore').length);
-  row('تسويات الجرد',ms.filter(m=>m.type==='adjust'&&m.reason==='جرد').length);row('الأصناف الناقصة الحين',items().filter(isLow).length);row('أصناف بها تشغيلات منتهية الحين',items().filter(it=>expiredQty(it)>0).length);
-  row('تشغيلات تنتهي الشهر القادم',items().reduce((n,it)=>n+batches(it).filter(x=>{const d=daysTo(x.exp);return d>=0&&d<=31}).length,0));
-  sec('📈 الأكثر صرفاً في الشهر');Object.entries(cons).sort((x,z)=>z[1]-x[1]).slice(0,10).forEach(([id,q],i)=>{const it=S.items.get(id);row((i+1)+'. '+(it?itemLabel(it):'—'),q+' '+(it&&it.unit||''))});
-  const ctlM=ms.filter(isCtlMove);sec('🔐 الأدوية المراقبة');row('وصفات رقيب المصروفة',ctlM.filter(m=>m.reason==='وصفة رقيب').length);row('إجمالي حركات الأدوية المراقبة',ctlM.length);
-  let td=0,tw=0;for(let d=new Date(a+'T12:00:00');dayKey(d)<=b;d.setDate(d.getDate()+1)){const k=dayKey(d);if(isWeekend(k))continue;tw++;const rec=S.temps.get(k);if(rec&&SHIFTS.every(([sh])=>tRead(rec,sh)))td++}
-  sec('🌡 درجات الحرارة');row('أيام العمل اللي سُجّلت فيها القراءتين',td+' من '+tw);
+  sec('📈 الأكثر صرفاً في الشهر');{const tp=topDispensed(a,b).slice(0,10);if(!tp.length)row('لا يوجد صرف مسجّل في هذا الشهر','—');tp.forEach((o,i)=>{const it=S.items.get(o.mid);row((i+1)+'. '+(it?itemLabel(it):o.name||'—'),o.q.toLocaleString('en')+' '+((it&&it.unit)||o.unit||''))})}
   sec('🏖 الإجازات');hrStaff().forEach(u=>{let n=0;[...S.leaves.values()].filter(l=>l.user===u&&l.from&&l.to).forEach(l=>{const f=l.from>a?l.from:a,e=l.to<b?l.to:b;if(f<=e)n+=calDays(f,e)});if(n)row('  '+accName(u),n+' يوم')});
-  const tk=[...S.tasks.values()].filter(x=>x.status==='done'&&x.doneAt&&x.doneAt.slice(0,10)>=a&&x.doneAt.slice(0,10)<=b).length;sec('📋 المهام');row('المهام المنجزة',tk);
-  const rep={title:'التقرير الشهري للصيدلية',sub:MONTHS_AR[mo-1]+' '+y,head:['البند','القيمة'],widths:[.62,.38],rows:R,sign:['مدير الصيدلية','مدير المجمع']};
+  const rep={title:'التقرير الشهري للصيدلية',sub:MONTHS_AR[mo-1]+' '+y,head:['البند','القيمة'],widths:[.62,.38],rows:R,noCount:true,sign:['مدير الصيدلية']};
   openModal('<h3>📑 التقرير الشهري للإدارة'+X+'</h3><div class="field"><label>الشهر</label><input class="input" type="month" id="mrm" value="'+ym+'"></div><div class="foot top"><button class="btn pri" id="mrp">🖨 تنزيل PDF</button></div>'+
    '<table class="rc"><tbody>'+R.map(r=>Array.isArray(r)?'<tr><td>'+esc(r[0])+'</td><td class="n">'+esc(r[1])+'</td></tr>':'<tr><td colspan="2" style="background:var(--brand-soft);font-weight:700">'+esc(r.group)+'</td></tr>').join('')+'</tbody></table>',sh=>{
    sh.querySelector('#mrm').onchange=e=>e.target.value&&monthRepModal(e.target.value);sh.querySelector('#mrp').onclick=e=>downloadPdf(rep,e.currentTarget)})}
