@@ -2,6 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta name="description" content="نظام إدارة الصيدلية — دخول الموظفين">
+<meta property="og:title" content="صيدلية مجمع العيادات الطبية">
+<meta property="og:description" content="نظام إدارة الصيدلية — دخول الموظفين">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>صيدلية مجمع العيادات الطبية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -195,7 +199,7 @@ body.dragging{-webkit-user-select:none;user-select:none;touch-action:none}
 <script>
 /* ===== Firebase bridge: gives the program the same database/files/downloads interface it had inside Claude ===== */
 window.FBCFG={apiKey:"AIzaSyCkbo-N3W_BijujKYEi_cZ9Tj61L9QlOGI",authDomain:"phamcykfu.firebaseapp.com",projectId:"phamcykfu",storageBucket:"phamcykfu.firebasestorage.app",messagingSenderId:"1059865810110",appId:"1:1059865810110:web:a912e168e8a1cce52dbaef"};
-window.FB_OWNER={email:"sabuardhyn@kfu.edu.sa",u:"sabuardhyn"};
+window.FB_OWNER={h:"a8d9ac15f2ac636e8196d01857c32fc37de8aea8ee84e252f4227ebf491b9c04",u:"sabuardhyn"};
 (function(){
 firebase.initializeApp(FBCFG);
 const auth=firebase.auth(),fs=firebase.firestore();
@@ -230,53 +234,59 @@ const DLS={save:async({filename,data})=>{const b=data instanceof Blob?data:new B
 /* ===== sign-in gate: the program opens only after a verified, registered email signs in ===== */
 let READY;const ready=new Promise(r=>READY=r);window.FBME={u:null,admin:false,email:''};
 window.claude={use:async k=>{if(k==='downloads')return DLS;await ready;if(k==='db')return DB;if(k==='user')return {isOwner:async()=>FBME.admin,id:async()=>null};if(k==='assets')return ASSETS;return null}};
-const css=`#fbg{position:fixed;inset:0;z-index:99999;background:#f1f5f4;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;direction:rtl;overflow:auto}
+const css=`#fbg{position:fixed;inset:0;z-index:99999;background:#f1f5f4;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;direction:'+(EN?'ltr':'rtl')+';overflow:auto}
 #fbg .bx{background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.08);padding:26px;max-width:400px;width:100%}
 #fbg h2{margin:6px 0 2px;text-align:center;font-size:20px;color:#0f172a}#fbg .lgs{display:flex;justify-content:center;align-items:center;gap:18px;margin-bottom:8px}#fbg .lgs img{max-height:72px;max-width:150px;object-fit:contain}#fbg .sub{color:#64748b;font-size:13px;text-align:center;margin-bottom:18px}
-#fbg label{display:block;font-size:13px;color:#475569;margin:12px 0 4px}#fbg input[type=email],#fbg input[type=password]{width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;direction:ltr}
+#fbg input[type=email],#fbg input[type=password],#fbg input[type=text]{color:#0f172a!important;-webkit-text-fill-color:#0f172a;background:#fff!important;caret-color:#0f172a}#fbg input::placeholder{color:#94a3b8;-webkit-text-fill-color:#94a3b8}
+#fbg .pw{position:relative;direction:ltr}#fbg .pw input{padding-right:48px}#fbg .pw .eye{position:absolute;top:50%;transform:translateY(-50%);right:6px;width:auto;margin:0;padding:6px 8px;background:none;color:#475569;font-size:18px}
+#fbg .lang{position:absolute;top:12px;inset-inline-start:12px;width:auto;margin:0;padding:6px 12px;font-size:13px;background:#e2f3f1;color:#0f766e;border-radius:999px}#fbg .bx{position:relative}
+#fbg label{display:block;font-size:13px;color:#475569;margin:12px 0 4px}#fbg input[type=email],#fbg input[type=password],#fbg input[type=text]{width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;direction:ltr}
 #fbg button{width:100%;padding:13px;border-radius:12px;border:0;font-size:16px;font-weight:700;margin-top:14px;cursor:pointer;background:#0f766e;color:#fff}#fbg button.g{background:none;color:#0f766e;font-weight:600;margin-top:6px;padding:8px}
 #fbg .er{color:#dc2626;font-size:13px;text-align:center;min-height:18px;margin-top:8px}#fbg .ok{color:#0f766e}#fbg .ck{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px}#fbg p{font-size:14px;line-height:1.7;color:#334155}
 #fbg .lg{width:56px;height:56px;margin:0 auto 8px;border-radius:16px;background:#0f766e;color:#fff;display:grid;place-items:center;font-size:26px}`;
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const EN=(localStorage.getItem('ph_lang')||'')==='en',t=(a,e)=>EN?e:a;
 let G=null,claimed=false;const st=document.createElement('style');st.textContent=css;
 /* logos and name are kept on the device after a sign-in (and read from the database when its rules allow), so the sign-in page carries them */
 const okI=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';
 const LS=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 function head(){const L=LS('fb_logos')||{},n=localStorage.getItem('fb_name')||'صيدلية مجمع العيادات الطبية';const o=okI(L.org),ph=okI(L.pharmacy);
-  return (o||ph?'<div class="lgs">'+(ph?'<img src="'+ph+'" alt="">':'')+(o?'<img src="'+o+'" alt="">':'')+'</div>':'<div class="lg">✚</div>')+'<h2></h2><div class="sub">نظام إدارة الصيدلية</div>'}
-function gate(html){if(!G){G=document.createElement('div');G.id='fbg';document.head.appendChild(st);document.body.appendChild(G)}G.innerHTML='<div class="bx"><div id="fbh">'+head()+'</div>'+html+'</div>';G.querySelector('h2').textContent=localStorage.getItem('fb_name')||'صيدلية مجمع العيادات الطبية';G.style.display='flex';return G}
+  return (o||ph?'<div class="lgs">'+(ph?'<img src="'+ph+'" alt="">':'')+(o?'<img src="'+o+'" alt="">':'')+'</div>':'<div class="lg">✚</div>')+'<h2></h2><div class="sub">'+t('نظام إدارة الصيدلية','Pharmacy Management System')+'</div>'}
+function gate(html){if(!G){G=document.createElement('div');G.id='fbg';document.head.appendChild(st);document.body.appendChild(G)}G.style.direction=EN?'ltr':'rtl';G.innerHTML='<div class="bx"><button class="lang" id="lng">'+(EN?'عربي':'English')+'</button><div id="fbh">'+head()+'</div>'+html+'</div>';G.querySelector('#lng').onclick=()=>{try{localStorage.setItem('ph_lang',EN?'ar':'en')}catch(e){}location.reload()};G.querySelectorAll('.eye').forEach(b=>b.onclick=()=>{const i=b.previousElementSibling;const sh=i.type==='password';i.type=sh?'text':'password';b.textContent=sh?'🙈':'👁'});G.querySelector('h2').textContent=localStorage.getItem('fb_name')||'صيدلية مجمع العيادات الطبية';G.style.display='flex';return G}
 window.FB_cacheHead=(logos,name)=>{try{if(logos)localStorage.setItem('fb_logos',JSON.stringify({org:okI(logos.org),pharmacy:okI(logos.pharmacy)}));if(name)localStorage.setItem('fb_name',name)}catch(e){}};
 fs.doc('settings/logos').get().then(g=>{if(g.exists){FB_cacheHead(g.data());const h=G&&G.querySelector('#fbh');if(h&&!claimed){h.innerHTML=head();h.querySelector('h2').textContent=localStorage.getItem('fb_name')||'صيدلية مجمع العيادات الطبية'}}}).catch(()=>{});
 const $g=s=>G.querySelector(s);
-const ERR={'auth/invalid-credential':'الإيميل أو كلمة المرور غير صحيحة','auth/wrong-password':'كلمة المرور غير صحيحة','auth/user-not-found':'لا يوجد حساب بهذا الإيميل — اختر «أول دخول»','auth/invalid-email':'الإيميل غير صحيح','auth/email-already-in-use':'هذا الإيميل له حساب — سجّل الدخول أو اختر «نسيت كلمة المرور»','auth/weak-password':'كلمة المرور 6 أحرف على الأقل','auth/too-many-requests':'محاولات كثيرة، انتظر قليلاً ثم حاول','auth/network-request-failed':'تحقق من الاتصال بالإنترنت'};
-const em=x=>ERR[x&&x.code]||('حدث خطأ: '+(x&&x.message||''));
+const ERR={'auth/invalid-credential':t('الإيميل أو كلمة المرور غير صحيحة','Wrong email or password'),'auth/wrong-password':t('كلمة المرور غير صحيحة','Wrong password'),'auth/user-not-found':t('لا يوجد حساب بهذا الإيميل — اختر «أول دخول»','No account for this email — choose “First sign-in”'),'auth/invalid-email':t('الإيميل غير صحيح','Invalid email'),'auth/email-already-in-use':t('هذا الإيميل له حساب — سجّل الدخول أو اختر «نسيت كلمة المرور»','This email already has an account — sign in or choose “Forgot password”'),'auth/weak-password':t('كلمة المرور 6 أحرف على الأقل','Password must be at least 6 characters'),'auth/too-many-requests':t('محاولات كثيرة، انتظر قليلاً ثم حاول','Too many attempts, wait a moment and try again'),'auth/network-request-failed':t('تحقق من الاتصال بالإنترنت','Check your internet connection')};
+const em=x=>ERR[x&&x.code]||(t('حدث خطأ: ','Error: ')+(x&&x.message||''));
 function showLogin(mode){const reg=mode==='reg';
-  gate('<form id="f"><label>الإيميل</label><input type="email" name="e" autocomplete="username" required value="'+(localStorage.getItem('fb_last')||'')+'">'+
-   '<label>'+(reg?'اختر كلمة مرور (6 أحرف أو أكثر)':'كلمة المرور')+'</label><input type="password" name="p" autocomplete="'+(reg?'new-password':'current-password')+'" required>'+
-   (reg?'<label>تأكيد كلمة المرور</label><input type="password" name="p2" autocomplete="new-password" required>':'<label class="ck"><input type="checkbox" name="r" '+(localStorage.getItem('fb_rem')!=='0'?'checked':'')+'> تذكرني على هذا الجهاز</label>')+
-   '<button type="submit">'+(reg?'إنشاء كلمة المرور':'تسجيل الدخول')+'</button><div class="er" id="er"></div></form>'+
-   (reg?'<button class="g" id="sw">لدي كلمة مرور — تسجيل الدخول</button>':'<button class="g" id="sw">أول دخول؟ أنشئ كلمة مرورك</button><button class="g" id="fg">نسيت كلمة المرور؟</button>'));
+  gate('<form id="f"><label>'+t('الإيميل','Email')+'</label><input type="email" name="e" autocomplete="username" required value="'+(localStorage.getItem('fb_last')||'')+'">'+
+   '<label>'+(reg?t('اختر كلمة مرور (6 أحرف أو أكثر)','Choose a password (6+ characters)'):t('كلمة المرور','Password'))+'</label><div class="pw"><input type="password" name="p" autocomplete="'+(reg?'new-password':'current-password')+'" required><button type="button" class="eye" aria-label="show">👁</button></div>'+
+   (reg?'<label>'+t('تأكيد كلمة المرور','Confirm password')+'</label><div class="pw"><input type="password" name="p2" autocomplete="new-password" required><button type="button" class="eye">👁</button></div>':'<label class="ck"><input type="checkbox" name="r" '+(localStorage.getItem('fb_rem')!=='0'?'checked':'')+'> '+t('تذكرني على هذا الجهاز','Remember me on this device')+'</label>')+
+   '<button type="submit">'+(reg?t('إنشاء كلمة المرور','Create password'):t('تسجيل الدخول','Sign in'))+'</button><div class="er" id="er"></div></form>'+
+   (reg?'<button class="g" id="sw">'+t('لدي كلمة مرور — تسجيل الدخول','I have a password — sign in')+'</button>':'<button class="g" id="sw">'+t('أول دخول؟ أنشئ كلمة مرورك','First sign-in? Create your password')+'</button><button class="g" id="fg">'+t('نسيت كلمة المرور؟','Forgot password?')+'</button>'));
   $g('#sw').onclick=()=>showLogin(reg?'':'reg');
-  const fg=$g('#fg');if(fg)fg.onclick=async()=>{const e=$g('[name=e]').value.trim().toLowerCase();if(!e){$g('#er').textContent='اكتب إيميلك أولاً';return}try{await auth.sendPasswordResetEmail(e);$g('#er').innerHTML='<span class="ok">أرسلنا رابط تعيين كلمة المرور إلى إيميلك (راجع البريد غير المرغوب أيضاً)</span>'}catch(x){$g('#er').textContent=em(x)}};
+  const fg=$g('#fg');if(fg)fg.onclick=async()=>{const e=$g('[name=e]').value.trim().toLowerCase();if(!e){$g('#er').textContent=t('اكتب إيميلك أولاً','Enter your email first');return}try{await auth.sendPasswordResetEmail(e);$g('#er').innerHTML='<span class="ok">'+t('أرسلنا رابط تعيين كلمة المرور إلى إيميلك (راجع البريد غير المرغوب أيضاً)','We sent a password reset link to your email (check junk too)')+'</span>'}catch(x){$g('#er').textContent=em(x)}};
   $g('#f').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));const e=d.e.trim().toLowerCase();const b=ev.target.querySelector('button');b.disabled=true;$g('#er').textContent='';
     try{localStorage.setItem('fb_last',e);
-      if(reg){if(d.p!==d.p2)throw {code:'x',message:'كلمتا المرور غير متطابقتين'};await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);const c=await auth.createUserWithEmailAndPassword(e,d.p);await c.user.sendEmailVerification()}
+      if(reg){if(d.p!==d.p2)throw {code:'x',message:t('كلمتا المرور غير متطابقتين','Passwords do not match')};await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);const c=await auth.createUserWithEmailAndPassword(e,d.p);await c.user.sendEmailVerification()}
       else{const r=!!d.r;localStorage.setItem('fb_rem',r?'1':'0');await auth.setPersistence(r?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION);await auth.signInWithEmailAndPassword(e,d.p)}}
     catch(x){$g('#er').textContent=x.code==='x'?x.message:em(x);b.disabled=false}}}
-function showVerify(user){gate('<p>أرسلنا رابط تأكيد إلى <b dir="ltr">'+user.email+'</b>.<br>افتح بريدك واضغط الرابط (راجع البريد غير المرغوب أيضاً)، ثم ارجع هنا واضغط:</p><button id="ok">✓ أكّدت الإيميل</button><button class="g" id="rs">إعادة إرسال الرابط</button><button class="g" id="lo">تسجيل الخروج</button><div class="er" id="er"></div>');
-  $g('#ok').onclick=async()=>{await user.reload();if(auth.currentUser.emailVerified){await auth.currentUser.getIdToken(true);claim(auth.currentUser)}else $g('#er').textContent='لم يتم التأكيد بعد — افتح الرابط في الإيميل'};
-  $g('#rs').onclick=async()=>{try{await user.sendEmailVerification();$g('#er').innerHTML='<span class="ok">أُرسل الرابط ✓</span>'}catch(x){$g('#er').textContent=em(x)}};
+function showVerify(user){gate('<p>'+t('أرسلنا رابط تأكيد إلى ','We sent a verification link to ')+'<b dir="ltr">'+user.email+'</b>.<br>'+t('افتح بريدك واضغط الرابط (راجع البريد غير المرغوب أيضاً)، ثم ارجع هنا واضغط:','Open your email and click the link (check junk too), then come back and press:')+'</p><button id="ok">'+t('✓ أكّدت الإيميل','✓ I verified my email')+'</button><button class="g" id="rs">'+t('إعادة إرسال الرابط','Resend link')+'</button><button class="g" id="lo">'+t('تسجيل الخروج','Sign out')+'</button><div class="er" id="er"></div>');
+  $g('#ok').onclick=async()=>{await user.reload();if(auth.currentUser.emailVerified){await auth.currentUser.getIdToken(true);claim(auth.currentUser)}else $g('#er').textContent=t('لم يتم التأكيد بعد — افتح الرابط في الإيميل','Not verified yet — open the link in the email')};
+  $g('#rs').onclick=async()=>{try{await user.sendEmailVerification();$g('#er').innerHTML='<span class="ok">'+t('أُرسل الرابط ✓','Link sent ✓')+'</span>'}catch(x){$g('#er').textContent=em(x)}};
   $g('#lo').onclick=()=>auth.signOut()}
-function showMsg(t){gate('<p>'+t+'</p><button id="lo">تسجيل الخروج</button>');$g('#lo').onclick=()=>auth.signOut()}
-async function claim(user){if(claimed)return;gate('<p style="text-align:center">جارٍ الدخول…</p>');
+function showMsg(t){gate('<p>'+t+'</p><button id="lo">'+t('تسجيل الخروج','Sign out')+'</button>');$g('#lo').onclick=()=>auth.signOut()}
+async function claim(user){if(claimed)return;gate('<p style="text-align:center">'+t('جارٍ الدخول…','Signing in…')+'</p>');
   try{const mail=(user.email||'').toLowerCase(),ref=fs.doc('uids/'+user.uid);let g=null;try{g=await ref.get({source:'server'})}catch(e){}
     let u=g&&g.exists?g.data().u:null;
-    if(!u){if(mail===FB_OWNER.email)u=FB_OWNER.u;else{try{const inv=await fs.doc('invites/'+mail).get({source:'server'});if(inv.exists)u=inv.data().u}catch(e){}}
-      if(!u)return showMsg('الإيميل <b dir="ltr">'+mail+'</b> غير مسجّل في البرنامج.<br>اطلب من مدير الصيدلية إضافته لحسابك من «المستخدمون»، ثم سجّل الدخول من جديد.');
+    const own=await sha(mail)===FB_OWNER.h;
+    if(!u){if(own)u=FB_OWNER.u;else{try{const inv=await fs.doc('invites/'+mail).get({source:'server'});if(inv.exists)u=inv.data().u}catch(e){}}
+      if(!u)return showMsg(t('الإيميل ','The email ')+'<b dir="ltr">'+mail+'</b>'+t(' غير مسجّل في البرنامج.<br>اطلب من مدير الصيدلية إضافته لحسابك من «المستخدمون»، ثم سجّل الدخول من جديد.',' is not registered.<br>Ask the pharmacy manager to add it to your account under “Users”, then sign in again.'));
       await ref.set({u,email:mail,at:new Date().toISOString()})}
-    FBME={u,admin:mail===FB_OWNER.email,email:mail};
+    FBME={u,admin:own,email:mail};
     if(FBME.admin){const a=await fs.collection('accounts').limit(1).get({source:'server'});if(a.empty)return showImport()}
     finish()}
-  catch(x){showMsg('تعذّر الدخول: '+(x&&x.code==='permission-denied'?'ليست لديك صلاحية — راجع مدير الصيدلية':(x&&x.message||'')))}}
+  catch(x){showMsg(t('تعذّر الدخول: ','Could not sign in: ')+(x&&x.code==='permission-denied'?t('ليست لديك صلاحية — راجع مدير الصيدلية','No permission — contact the pharmacy manager'):(x&&x.message||'')))}}
 function finish(){claimed=true;try{sessionStorage.setItem('ph_session',FBME.u)}catch(e){}if(G)G.style.display='none';READY()}
 /* first run: the owner moves all data from the backup file made in the Claude version */
 const TE=new TextEncoder();const nap=()=>new Promise(r=>setTimeout(r,0));
