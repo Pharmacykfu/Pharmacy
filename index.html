@@ -1017,7 +1017,8 @@ const genKey0=it=>{let g=String(it.generic||'').toUpperCase();if(!g.trim())retur
 let GCACHE={t:0,m:null};
 /* items linked by hand as alternatives (field alts = [ids], kept on both items) join the same group as same-generic items */
 const altsOf=it=>(Array.isArray(it&&it.alts)?it.alts:[]).filter(a=>a&&a!==it.id&&S.items.has(a));
-const baseKey=x=>genKey(x)||('#'+x.id);
+/* gk: an item taken out of its same-generic group by hand keeps a group of its own */
+const baseKey=x=>x.gk||genKey(x)||('#'+x.id);
 const grpKey=it=>{genGroups();return GCACHE.ids.get(it.id)||baseKey(it)};
 function genGroups(){const now=Date.now();if(GCACHE.m&&now-GCACHE.t<300)return GCACHE.m;const m=new Map();
   const par=new Map(),fd=k=>{while(par.has(k)&&par.get(k)!==k){const p=par.get(par.get(k))||par.get(k);par.set(k,p);k=p}return k},un=(a,b)=>{a=fd(a);b=fd(b);if(a!==b)par.set(b,a)};
@@ -3816,11 +3817,11 @@ function itemView(id){
   openModal('<h3>'+esc(itemLabel(it))+X+'</h3><div>'+badgesFor(it)+'</div>'+
    '<div class="grid" style="grid-template-columns:1fr 1fr 1fr;margin:12px 0">'+stat('المتاح',usableOf(it)+(packN(it)?'<div class="small muted" style="font-weight:400">'+esc(packTxt(it,usableOf(it)))+'</div>':''))+stat('منتهي',expiredQty(it))+stat('الاستهلاك/شهر',Math.round((consumption('90')[id]||0)/3))+'</div>'+
    '<table class="rc"><tbody>'+info.map(([k,v])=>'<tr><td class="muted">'+k+'</td><td>'+esc(v)+'</td></tr>').join('')+'</tbody></table>'+
-   (()=>{const k=grpKey(it);const g=k&&genGroups().get(k);const o=g?g.its.filter(x=>x.id!==id):[];const canL=P('items');if(!o.length&&!canL)return '';
+   (()=>{const k=grpKey(it);const g=k&&genGroups().get(k);const o=g?g.its.filter(x=>x.id!==id):[];const canL=P('items');if(!o.length&&!canL&&!it.gk)return '';
      const man=x=>altsOf(it).includes(x.id)||altsOf(x).includes(id);
      return '<div class="card" style="padding:10px 12px;margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px"><div style="font-weight:700">🔁 البدائل</div>'+(canL?'<button class="btn sm" data-act="altLink" data-id="'+esc(id)+'">🔗 ربط بديل</button>':'')+'</div>'+
-       (o.length?'<div class="small muted" style="margin-bottom:6px">نفس المادة والتركيز أو مربوطة يدوياً — يُحسب رصيدها معاً في النواقص وطلب الاحتياج. الإجمالي '+g.q+'</div>':'<div class="small muted">لا يوجد بديل. اضغط «ربط بديل» لربط صنف آخر بهذا الصنف.</div>')+
-       o.map(x=>'<div class="row" style="padding:6px 0"><div class="main" data-act="viewItem" data-id="'+esc(x.id)+'"><div class="t" dir="auto" style="text-align:start;font-weight:500">'+esc(itemLabel(x))+(x.hidden?' <span class="badge">مخفي</span>':'')+(man(x)?' <span class="badge">🔗 مربوط</span>':'')+'</div><div class="s">'+esc(x.generic?genLabel(x):(x.form||''))+'</div></div><div class="end" style="display:flex;align-items:center;gap:8px"><b>'+usableOf(x)+'</b>'+(canL&&man(x)?'<button class="btn ghost sm" data-act="altUnlink" data-id="'+esc(id)+'|'+esc(x.id)+'" title="فك الربط">✕</button>':'')+'</div></div>').join('')+'</div>'})()+
+       (it.gk&&canL?'<div class="note small" style="margin:4px 0 6px">هذا الصنف مفصول عن أصناف نفس المادة <button class="btn sm" data-act="altRejoin" data-id="'+esc(id)+'">↺ إعادة الربط التلقائي</button></div>':'')+(o.length?'<div class="small muted" style="margin-bottom:6px">نفس المادة والتركيز أو مربوطة يدوياً — يُحسب رصيدها معاً في النواقص وطلب الاحتياج. الإجمالي '+g.q+'</div>':'<div class="small muted">لا يوجد بديل. اضغط «ربط بديل» لربط صنف آخر بهذا الصنف.</div>')+
+       o.map(x=>'<div class="row" style="padding:6px 0"><div class="main" data-act="viewItem" data-id="'+esc(x.id)+'"><div class="t" dir="auto" style="text-align:start;font-weight:500">'+esc(itemLabel(x))+(x.hidden?' <span class="badge">مخفي</span>':'')+(man(x)?' <span class="badge">🔗 مربوط</span>':'')+'</div><div class="s">'+esc(x.generic?genLabel(x):(x.form||''))+'</div></div><div class="end" style="display:flex;align-items:center;gap:8px"><b>'+usableOf(x)+'</b>'+(canL?'<button class="btn ghost sm" data-act="altUnlink" data-id="'+esc(id)+'|'+esc(x.id)+'" title="فك الربط">✕ فك</button>':'')+'</div></div>').join('')+'</div>'})()+
    (()=>{const c=clinOf(it);if(!c.maxDose&&!c.preg)return '';return '<div class="card" style="padding:10px 12px;margin-top:12px"><div style="font-weight:700;margin-bottom:6px">💊 معلومات سريرية</div>'+
      '<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0"><span class="muted">الجرعة القصوى</span><b style="text-align:left" dir="auto">'+esc(c.maxDose||'—')+'</b></div>'+
      '<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;align-items:center"><span class="muted">الحمل</span>'+pregBadge(c.preg)+'</div>'+
@@ -4479,7 +4480,7 @@ const A={
   filter:id=>{if(ST.filter!==id)ST.cat='';ST.filter=id;render()},period:id=>{ST.period=id;render()},
   logType:id=>{ST.logType=id;render()},logPeriod:id=>{ST.logPeriod=id;render()},
   dtype:id=>{ST.dtype=id;render()},
-  newItem:()=>itemForm(null),deletedItems:()=>deletedModal(),viewItem:id=>itemView(id),altLink:id=>altLinkModal(id),altUnlink:async v=>{const [a,b]=String(v).split('|');const B=S.items.get(b);if(!B||!confirm('فك ربط '+itemLabel(B)+'؟'))return;altSet(a,b,false);toast('تم فك الربط');itemView(a)},receive:()=>receiveModal(null),
+  newItem:()=>itemForm(null),deletedItems:()=>deletedModal(),viewItem:id=>itemView(id),altLink:id=>altLinkModal(id),altUnlink:v=>{const [a,b]=String(v).split('|');const A=S.items.get(a),B=S.items.get(b);if(!A||!B)return;const man=altsOf(A).includes(b)||altsOf(B).includes(a);askConfirm('فك الربط بين '+itemLabel(A)+' و '+itemLabel(B)+'؟ بعدها يُحسب رصيد كل واحد لحاله.','فك الربط',async()=>{if(man)await altSet(a,b,false);if(grpKey(S.items.get(a))===grpKey(S.items.get(b))){/* still together because both have the same generic: take the other one out of the group */await safe(()=>upd('items',b,{gk:'#'+b}));GCACHE.m=null}if(grpKey(S.items.get(a))===grpKey(S.items.get(b))){await safe(()=>upd('items',a,{gk:'#'+a}));GCACHE.m=null}toast('تم فك الربط');itemView(a)})},altRejoin:id=>safe(()=>upd('items',id,{gk:''})).then(()=>{GCACHE.m=null;toast('رجع للربط التلقائي مع أصناف نفس المادة');itemView(id)}),receive:()=>receiveModal(null),
   addCart:id=>addToCart(id),inc:id=>addToCart(id),
   dec:id=>{const c=ST.cart.find(x=>x.mid===id);if(!c)return;c.qty--;if(c.qty<=0)ST.cart=ST.cart.filter(x=>x!==c);render()},
   clearCart:()=>{ST.cart=[];render()},confirm:()=>confirmDispense(),
