@@ -4548,24 +4548,26 @@ async function buildImages(rep,sc){
   all.forEach(([c,f],i)=>f(c,i,all.length));
   return Promise.all(all.map(([c])=>new Promise(r=>c.toBlob(r,'image/png'))));
 }
-async function saveImages(rep,base,btn){
+async function saveImages(rep,base,btn,mode){
   const old=btn?btn.innerHTML:'';if(btn){btn.disabled=true;btn.textContent='جارٍ تجهيز الصورة…'}
   try{const blobs=await buildImages(rep,4);const files=blobs.map((b,i)=>new File([b],base+(blobs.length>1?' - '+(i+1):'')+'.png',{type:'image/png'}));
     /* phones and tablets: the share sheet (save to Photos / WhatsApp); computers: straight to the downloads folder */
     const touch=window.matchMedia&&matchMedia('(pointer:coarse)').matches&&/iPhone|iPad|iPod|Android/i.test(navigator.userAgent+(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)?'iPad':''));
-    let shared=false;try{if(touch&&navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:base});shared=true}}catch(e){if(e&&e.name==='AbortError')shared=true}
+    let shared=false;try{if((mode==='share'||(touch&&mode!=='save'))&&navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:base});shared=true}}catch(e){if(e&&e.name==='AbortError')shared=true}
     if(!shared){if(!dlP)dlP=(window.claude&&claude.use?claude.use('downloads'):Promise.resolve(null)).catch(()=>null);const dl=await dlP;
       for(const f of files){if(dl)await dl.save({filename:f.name,data:f});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()}/* a short pause so the browser takes each file */if(files.length>1)await new Promise(r=>setTimeout(r,450))}
       toast(files.length>1?'تم حفظ '+files.length+' صور':'تم حفظ الصورة')}}
   catch(e){if(!(e&&e.code==='declined'))toast('تعذّر تجهيز الصورة')}finally{if(btn){btn.disabled=false;btn.innerHTML=old}}
 }
 function printChoice(rep,base){
+  const AND=/Android/i.test(navigator.userAgent),nImg=rep.sections&&rep.sections.length>1?'صورة لكل أسبوع':'صورة واحدة';
   openModal('<h3>🖨 طباعة ومشاركة'+X+'</h3><div class="list">'+
    '<div class="row" id="pcpdf"><div class="main"><div class="t">📄 ملف PDF</div><div class="s">للطباعة والحفظ</div></div><div class="end">‹</div></div>'+
-   '<div class="row" id="pcimg"><div class="main"><div class="t">🖼 صورة عالية الجودة (PNG)</div><div class="s">للمشاركة في واتساب — '+(rep.sections&&rep.sections.length>1?'صورة لكل أسبوع':'صورة واحدة')+'</div></div><div class="end">‹</div></div></div>'+
+   (AND?'<div class="row" id="pcimg"><div class="main"><div class="t">🖼 حفظ صورة في الجهاز (PNG)</div><div class="s">تُحفظ في الاستوديو داخل ألبوم «Download» — '+nImg+'</div></div><div class="end">‹</div></div><div class="row" id="pcsh"><div class="main"><div class="t">📤 مشاركة الصورة</div><div class="s">واتساب وغيره</div></div><div class="end">‹</div></div></div>'
+   :'<div class="row" id="pcimg"><div class="main"><div class="t">🖼 صورة عالية الجودة (PNG)</div><div class="s">'+(/iPhone|iPad|Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1?'«حفظ الصورة» يضعها في الصور، أو شاركها في واتساب':'للمشاركة في واتساب')+' — '+nImg+'</div></div><div class="end">‹</div></div></div>')+
    '<p class="small muted">لإرسال الصورة بكامل جودتها في واتساب أرسلها كـ«مستند» وليس كصورة، لأن واتساب يضغط الصور العادية.</p>',
   /* the menu closes by itself once the file or images are done */
-  sh=>{sh.querySelector('#pcpdf').onclick=async e=>{await downloadPdf(rep,e.currentTarget);closeModal()};sh.querySelector('#pcimg').onclick=async e=>{await saveImages(rep,base,e.currentTarget);closeModal()}});
+  sh=>{sh.querySelector('#pcpdf').onclick=async e=>{await downloadPdf(rep,e.currentTarget);closeModal()};sh.querySelector('#pcimg').onclick=async e=>{await saveImages(rep,base,e.currentTarget,AND?'save':'');closeModal()};const ps=sh.querySelector('#pcsh');if(ps)ps.onclick=async e=>{await saveImages(rep,base,e.currentTarget,'share');closeModal()}});
 }
 async function buildPdf(rep){
   const secs=rep.sections&&rep.sections.length?rep.sections.map(x=>({...rep,...x,sections:null})):[rep];
