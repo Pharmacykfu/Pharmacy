@@ -213,7 +213,7 @@ window.FB_pk=pk;
 const wDoc=s=>({id:s.id,exists:s.exists,data:()=>{const d=s.data();return d==null?d:upk(d)}});
 const wQS=q=>({docs:q.docs.map(wDoc),metadata:q.metadata,size:q.size,empty:q.empty});
 const wRef=r=>({id:r.id,get:()=>r.get().then(wDoc),set:(o,opt)=>r.set(pk(r.path,o),opt||{}),update:p=>PACK(r.path)?r.get().then(g=>r.set(pk(r.path,{...(g.exists?upk(g.data()):{}),...p}))):r.update(enc(p)),delete:()=>r.delete(),onSnapshot:(cb,er)=>r.onSnapshot(s=>cb(wDoc(s)),er)});
-const wQ=q=>({where:(...a)=>wQ(q.where(...a)),orderBy:(...a)=>wQ(q.orderBy(...a)),limit:n=>wQ(q.limit(n)),get:()=>q.get().then(wQS),onSnapshot:(cb,er)=>q.onSnapshot(s=>cb(wQS(s)),er)});
+const wQ=q=>({where:(...a)=>wQ(q.where(...a)),orderBy:(...a)=>wQ(q.orderBy(...a)),limit:n=>wQ(q.limit(n)),get:()=>q.get().then(wQS),onSnapshot:(cb,er)=>{let srv=false;return q.onSnapshot({includeMetadataChanges:true},s=>{/* also report the moment the server confirms the cached copy, then only real changes */if(!s.metadata.fromCache&&!srv){srv=true;return cb(wQS(s))}if(s.docChanges().length||s.metadata.fromCache&&!srv)cb(wQS(s))},er)}});
 const DB={collection:c=>{const r=fs.collection(c),q=wQ(r);q.doc=id=>wRef(r.doc(id));return q},doc:p=>wRef(fs.doc(p))};
 /* files (leave attachments, prescription photos): kept inside the database in pieces, no paid storage needed */
 const CH=700000,toURL=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});
