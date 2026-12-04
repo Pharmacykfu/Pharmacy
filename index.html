@@ -1213,6 +1213,8 @@ const IDLE_MIN=30;
 const ssGet=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}};
 const ssSet=(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}};
 const accounts=()=>[...S.accounts.values()];
+/* people who work in the pharmacy: active accounts that are not a service account (e.g. the pharmacy's own backup account) */
+const staffAcc=()=>accounts().filter(a=>a.active!==false&&!a.svc);
 const CUR=()=>SESSION&&S.accounts.get(SESSION);
 const isMgr=()=>{const a=CUR();return !!(a&&a.role==='admin'&&a.active!==false)};
 function P(k){const a=CUR();if(!a||a.active===false)return false;return a.role==='admin'||!!(a.perms&&a.perms[k])}
@@ -1313,7 +1315,7 @@ function vUsers(){
   return '<div class="sec-h"><h2>المستخدمون والصلاحيات</h2><button class="btn pri" data-act="newUser">+ مستخدم جديد</button></div>'+
    '<div class="note">كل موظف يدخل بإيميله وكلمة مرور يختارها بنفسه، ويرى فقط الأقسام المسموحة له. لإضافة موظف: أنشئ حسابه واكتب إيميله، ثم أرسل له رابط البرنامج ليختار «أول دخول».</div>'+
    (pwReqs().length?'<div class="card sec" style="border:2px solid var(--warn)"><div class="alert-h"><span>🔑 طلبات إعادة تعيين كلمة المرور <span class="badge warn">'+pwReqs().length+'</span></span></div><div class="list">'+pwReqs().map(r=>'<div class="row" style="cursor:default"><div class="main"><div class="t">'+esc(accName(r.u))+' <span class="muted small" dir="ltr">@'+esc(r.u)+'</span></div><div class="s">'+fmtDT(r.at)+(r.note?' · '+esc(r.note):'')+'</div></div><div class="end" style="display:flex;gap:6px"><button class="btn sm pri" data-act="editUser" data-id="'+esc(r.u)+'">تعيين كلمة مرور</button><button class="btn sm" data-act="pwDismiss" data-id="'+esc(r.u)+'">تجاهل</button></div></div>').join('')+'</div></div>':'')+
-   '<div class="card sec"><div class="list">'+list.map(a=>'<div class="row" data-act="editUser" data-id="'+esc(a.username)+'" '+(a.active===false?'style="opacity:.55"':'')+'><div class="main"><div class="t">'+esc(a.displayName||a.username)+' <span class="muted small" dir="ltr">@'+esc(a.username)+'</span>'+(a.active===false?'<span class="badge danger">موقوف</span>':'')+(a.username===SESSION?'<span class="badge ok">أنت</span>':'')+'</div><div class="s">'+esc(a.role==='admin'?'مدير':(a.title||'موظف'))+'</div><div style="white-space:normal">'+permBadges(a)+'</div></div><div class="end">‹</div></div>').join('')+'</div></div>';
+   '<div class="card sec"><div class="list">'+list.map(a=>'<div class="row" data-act="editUser" data-id="'+esc(a.username)+'" '+(a.active===false?'style="opacity:.55"':'')+'><div class="main"><div class="t">'+esc(a.displayName||a.username)+' <span class="muted small" dir="ltr">@'+esc(a.username)+'</span>'+(a.active===false?'<span class="badge danger">موقوف</span>':'')+(a.svc?'<span class="badge">🏢 حساب الصيدلية</span>':'')+(a.username===SESSION?'<span class="badge ok">أنت</span>':'')+'</div><div class="s">'+esc(a.role==='admin'?'مدير':(a.title||'موظف'))+'</div><div style="white-space:normal">'+permBadges(a)+'</div></div><div class="end">‹</div></div>').join('')+'</div></div>';
 }
 function userModal(id){
   const a=id?S.accounts.get(id):null;const v=a||{role:'staff',perms:{},active:true};
@@ -1370,7 +1372,7 @@ const pS=y=>/^g/.test(String(y))?String(y).slice(1)+'-01-01':hStart(+y),pE=y=>/^
 const yLbl=y=>/^g/.test(String(y))?String(y).slice(1)+'م':y+'هـ';
 const hLabel=y=>fmtDate(pS(y))+' – '+fmtDate(pE(y));
 const curHY=()=>ST.lvCal==='g'?(ST.hrYearG||'g'+todayKey().slice(0,4)):(ST.hrYear||String(hYear(todayKey())));
-const hrStaff=()=>accounts().filter(a=>a.active!==false).sort((a,b)=>String(a.displayName||a.username).localeCompare(String(b.displayName||b.username),'ar')).map(a=>a.username);
+const hrStaff=()=>staffAcc().sort((a,b)=>String(a.displayName||a.username).localeCompare(String(b.displayName||b.username),'ar')).map(a=>a.username);
 /* working days (Sun–Thu) between two dates inclusive */
 /* leave length in calendar days, Fridays and Saturdays inside the leave included (how the HR system counts) */
 const calDays=(from,to)=>{if(!from||!to||to<from)return 0;return Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/864e5)+1};
@@ -2710,7 +2712,7 @@ const sv=(d,s)=>{const v=d[s];return MULTI[s]?(Array.isArray(v)?v:(v?[v]:[])):(v
 const SLOT_TYPE={m_w1:'win',m_w2:'win',a_w1:'win',a_w2:'win',m_ck:'ck',a_ck:'ck',er:'er',w1:'win',w2:'win',ck3:'ck'};
 const SCHED_NOTE='دوام الصباح من 8 إلى 4 (استراحة من 12:00 إلى 12:30) · دوام الطوارئ من 12 ظهراً إلى 8 مساءً: Check من 12:30 إلى 4 ثم شباك الطوارئ من 4 إلى 8 · من ليس على الشباكين يكون في Check';
 const schedCfg=()=>S.sched.get('config')||{};
-const schedStaff=()=>{const c=schedCfg();const act=accounts().filter(a=>a.active!==false).map(a=>a.username).sort();return Array.isArray(c.staff)?c.staff.filter(u=>act.includes(u)):act};
+const schedStaff=()=>{const c=schedCfg();const act=staffAcc().map(a=>a.username).sort();return Array.isArray(c.staff)?c.staff.filter(u=>act.includes(u)):act};
 /* who is on leave comes only from the leaves list, so deleting a leave there frees the person in the schedule */
 /* the after-hours roster (ooh) and the daily schedule's emergency window are one and the same: a day without its own emergency person takes the roster's */
 const oohPlanEr=k=>{const d=S.ooh&&S.ooh.get(String(k).slice(0,4));return d&&d.days?d.days[k]||'':''};
@@ -3038,7 +3040,7 @@ function schedClear(){
   sh=>{sh.querySelector('#scc').onclick=async()=>{for(const k of days)await safe(()=>del('sched',k));closeModal();toast('تم المسح')}});
 }
 function schedCfgModal(){
-  const c=schedCfg(),act=accounts().filter(a=>a.active!==false).sort((a,b)=>a.username.localeCompare(b.username)),cur=schedStaff();
+  const c=schedCfg(),act=staffAcc().sort((a,b)=>a.username.localeCompare(b.username)),cur=schedStaff();
   openModal('<h3>إعدادات جدول الدوام'+X+'</h3><p class="small muted" style="margin-top:0">اختر الموظفين الذين يدخلون في التوزيع.</p>'+
    '<div class="list">'+act.map(a=>'<label class="row" style="cursor:pointer"><div class="main"><div class="t">'+esc(a.displayName||a.username)+'</div></div><input type="checkbox" data-u="'+esc(a.username)+'" '+(cur.includes(a.username)?'checked':'')+' style="width:20px;height:20px"></label>').join('')+'</div>'+
    '<label class="row" style="cursor:pointer;margin-top:10px"><div class="main"><div class="t">طوارئ أيام الجمعة والسبت</div><div class="s">تفعيل مناوبة طوارئ (من 4 إلى 8 م) في العطلة</div></div><input type="checkbox" id="swe" '+(c.weekendER?'checked':'')+' style="width:20px;height:20px"></label>'+
@@ -3091,7 +3093,7 @@ const weekStart=d=>{d=new Date(d);d.setHours(0,0,0,0);d.setDate(d.getDate()-d.ge
 const isWeekend=k=>{const g=new Date(k+'T00:00:00').getDay();return g===5||g===6};
 const DUTIES={temperature:'تسجيل درجة الحرارة',consumption:'استيراد الاستهلاك'};
 const dutyDoc=(key='temperature')=>S.duty.get(key)||{weeks:{}};
-const dutyStaff=()=>accounts().filter(a=>a.active!==false).map(a=>a.username).sort();
+const dutyStaff=()=>staffAcc().map(a=>a.username).sort();
 /* working days (Sun–Thu) of the week that starts on wk */
 const weekWork=wk=>{const o=[];for(let i=0;i<7;i++){const x=new Date(wk+'T12:00:00');x.setDate(x.getDate()+i);const k=dayKey(x);if(!isWeekend(k))o.push(k)}return o};
 /* why someone cannot take a duty that week: leave (any day for the daily temperature duty, the whole week for the weekly import) or already on the other duty */
@@ -3236,7 +3238,7 @@ function vTasks(){
 }
 function taskForm(id){
   const t=id?S.tasks.get(id):null;const v=t||{prio:'normal',status:'open'};
-  const users=accounts().filter(a=>a.active!==false).sort((a,b)=>String(a.displayName).localeCompare(String(b.displayName),'ar'));
+  const users=staffAcc().sort((a,b)=>String(a.displayName).localeCompare(String(b.displayName),'ar'));
   openModal('<h3>'+(t?'تعديل المهمة':'مهمة جديدة')+X+'</h3><form id="tf" class="form">'+
    fld('عنوان المهمة *','title',v.title,'required','full')+
    '<div class="field full"><label>التفاصيل</label><textarea class="input" name="desc" style="direction:inherit;font-family:inherit;font-size:14px;min-height:90px">'+esc(v.desc||'')+'</textarea></div>'+
@@ -4518,7 +4520,8 @@ function userModal(id){
    '</form><div class="note small">بعد الحفظ أرسل للموظف رابط البرنامج: يختار «أول دخول» ويكتب نفس هذا الإيميل وكلمة مرور يختارها، ثم يؤكّد إيميله من الرسالة اللي توصله.</div>'+
    '<div id="permbox"><div class="small muted" style="margin:14px 0 6px">قوالب سريعة</div><div class="chips" style="padding-top:0;flex-wrap:wrap">'+TEMPLATES.map((t,i)=>'<button class="chip" data-tpl="'+i+'">'+t[0]+'</button>').join('')+'</div>'+
    '<div class="small muted" style="margin:12px 0 6px">الصلاحيات</div><div class="grid" style="gap:10px">'+PERMS.map(p=>'<label class="check"><input type="checkbox" data-perm="'+p[0]+'" '+(v.perms&&v.perms[p[0]]?'checked':'')+'> '+p[1]+'</label>').join('')+'</div></div>'+
-   (a?'<div class="hl"></div><label class="check"><input type="checkbox" id="ua" '+(v.active!==false?'checked':'')+'> الحساب مفعّل</label>':'')+
+   '<div class="hl"></div><label class="check"><input type="checkbox" id="usvc" '+(v.svc?'checked':'')+'> 🏢 حساب الصيدلية (ليس موظفاً) — لا يظهر في الإجازات والجداول والمناوبات والمهام</label>'+
+   (a?'<label class="check"><input type="checkbox" id="ua" '+(v.active!==false?'checked':'')+'> الحساب مفعّل</label>':'')+
    '<div class="foot"><button class="btn pri" id="us">حفظ</button>'+(a&&a.email?'<button class="btn" id="urs">📧 رابط تعيين كلمة المرور</button>':'')+(a&&a.username!==SESSION?'<span class="sp"></span><button class="btn danger" id="ud">حذف المستخدم</button>':'')+'</div>',
   sh=>{
     const f=sh.querySelector('#uf'),pb=sh.querySelector('#permbox');
@@ -4532,7 +4535,7 @@ function userModal(id){
       const active=a?sh.querySelector('#ua').checked:true;
       if(a&&a.role==='admin'&&(d.role!=='admin'||!active)&&admins.length<=1&&a.active!==false){toast('يجب أن يبقى مدير واحد مفعّل على الأقل');return}
       const perms={};sh.querySelectorAll('[data-perm]').forEach(c=>perms[c.dataset.perm]=c.checked);
-      const o={...(a?clean(a):{createdAt:new Date().toISOString()}),username:u,displayName:d.dn.trim(),title:d.title.trim(),role:d.role==='admin'?'admin':'staff',perms,active,email:mail};delete o.hash;delete o.salt;
+      const o={...(a?clean(a):{createdAt:new Date().toISOString()}),username:u,displayName:d.dn.trim(),title:d.title.trim(),role:d.role==='admin'?'admin':'staff',perms,active,email:mail,svc:sh.querySelector('#usvc').checked};if(!o.svc)delete o.svc;delete o.hash;delete o.salt;
       sh.querySelector('#us').disabled=true;
       if(await safe(async()=>{await put('accounts',u,o);await fbInvite(u,mail,a&&a.email);if(a&&a.email&&a.email!==mail)await fbRevoke(u,mail)})){closeModal();toast('تم الحفظ — أرسل للموظف رابط البرنامج ليختار «أول دخول» بإيميله')}else sh.querySelector('#us').disabled=false};
     f.onsubmit=save;sh.querySelector('#us').onclick=save;
