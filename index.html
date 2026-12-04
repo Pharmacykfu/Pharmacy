@@ -3619,7 +3619,7 @@ function vInv(){
   const byG=ST.invBy==='generic';const pri=it=>byG?(genLabel(it)):itemLabel(it);const sec=it=>byG?itemLabel(it):(it.generic?genLabel(it):'');
   list=list.slice().sort((a,b)=>pri(a).localeCompare(pri(b)));
   const chips=[['all','الكل'],['instock','المتوفرة'],['low','نواقص'],...(all.some(F.expm)?[['expm','تنتهي هذا الشهر']]:[]),['soon','قريب الانتهاء'],['expired','منتهي'],['controlled','مراقَب'],['cold','تبريد'],...(all.some(F.needs)?[['needs','يحتاج إكمال']]:[]),...(all.some(F.same)?[['same','علمي = تجاري']]:[]),...(all.some(F.hidden)?[['hidden','مخفية']]:[])].map(([k,l])=>'<button class="chip '+(ST.filter===k?'on':'')+'" data-act="filter" data-id="'+k+'">'+l+'<b>'+cnt(k)+'</b></button>').join('');
-  return '<div class="sec-h"><h2>الأصناف والمخزون</h2><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">'+(P('stockOut')?'<button class="btn" data-act="importCount">استيراد استهلاك</button>':'')+(P('receive')?'<button class="btn" data-act="receive">استلام</button>':'')+(P('items')?'<button class="btn pri" data-act="newItem">+ صنف</button>':'')+'</div></div>'+
+  return '<div class="sec-h"><h2>الأصناف والمخزون</h2><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">'+'<button class="btn" data-act="scan">📷 مسح</button>'+(P('stockOut')?'<button class="btn" data-act="importCount">استيراد استهلاك</button>':'')+(P('receive')?'<button class="btn" data-act="receive">استلام</button>':'')+(P('items')?'<button class="btn pri" data-act="newItem">+ صنف</button>':'')+'</div></div>'+
    '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><span class="small muted">عرض بـ:</span>'+chipRow([['generic','الاسم العلمي'],['trade','الاسم التجاري']],ST.invBy,'invBy')+'<span style="flex:1"></span>'+(isMgr()&&S.itemdel.size?'<button class="btn sm" data-act="deletedItems">🗑 المحذوفة ('+S.itemdel.size+')</button>':'')+(P('reports')?'<button class="btn sm pri" data-act="printCur">🖨 طباعة هذه القائمة PDF</button><button class="btn sm" data-act="printList">طباعة مخصّصة</button>':'')+'</div>'+
    '<div class="search">'+IC.search+'<input id="invq" class="input" data-bind="q" placeholder="ابحث بالاسم العلمي أو التجاري أو رمز الصنف" value="'+esc(ST.q)+'"></div>'+
    '<div class="chips">'+chips+'</div>'+
@@ -4757,6 +4757,62 @@ function ptModal(id,kind){const p=id?S.pts.get(id):{kind:kind==='refill'?'refill
    const o=sh.querySelector('#pto');if(o)o.onclick=async()=>{await ptPut(id,{...p,status:'open',closed:false});closeModal()};
    const dl=sh.querySelector('#ptd');if(dl)dl.onclick=()=>askConfirm('حذف هذا التذكير نهائياً؟','حذف',()=>del('pts',id))})}
 Object.assign(A,{ptNew:id=>ptModal(null,id),ptEdit:id=>ptModal(id),ptWa:id=>ptSend(id,'wa'),ptSms:id=>ptSend(id,'sms'),ptDone:id=>ptDone(id),ptF:id=>{ST.ptF=id;render()},ptGo:()=>{ST.tab='tasks';ST.taskSub='pts';ST.ptF='today';renderNav();render();window.scrollTo(0,0)}});
+/* ---------- barcode scan (trial): GS1 DataMatrix on Saudi packs → GTIN, expiry, batch, serial ---------- */
+let SCAN=null;
+function zxLoad(){if(window.ZXing)return Promise.resolve();const urls=['https://cdn.jsdelivr.net/npm/@zxing/library@0.23.0/umd/index.min.js','https://unpkg.com/@zxing/library@0.23.0/umd/index.min.js','https://unpkg.com/@zxing/library@0.23.0'];
+  return urls.reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=()=>window.ZXing?ok():no();s.onerror=no;document.head.appendChild(s)})),Promise.reject()).catch(()=>{throw new Error('zx')})}
+const GS1F={'00':18,'01':14,'02':14,'11':6,'12':6,'13':6,'15':6,'16':6,'17':6,'20':2};
+const GS1V=['10','21','22','240','241','30','37','710','711','712','713','714','91','92','93','94','95','96','97','98','99'];
+function gs1Parse(raw){let s=String(raw||'').replace(/^\]d2|^\]C1|^\]Q3|^\]e0/,'').replace(/[è\u001d]/g,'\u001d').replace(/^\u001d/,'');
+  const vdate=v=>/^\d{6}$/.test(v)&&+v.slice(2,4)>=1&&+v.slice(2,4)<=12;
+  const go=(i,acc)=>{if(i>=s.length)return acc;if(s[i]==='\u001d')return go(i+1,acc);
+    const a2=s.substr(i,2);if(GS1F[a2]){const v=s.substr(i+2,GS1F[a2]);if(v.length<GS1F[a2]||!/^\d+$/.test(v))return null;if(a2==='17'&&!vdate(v))return null;return go(i+2+GS1F[a2],{...acc,[a2]:v})}
+    const ai=GS1V.find(a=>s.startsWith(a,i));if(!ai)return null;const st=i+ai.length;const g=s.indexOf('\u001d',st);
+    if(g>=0)return go(g+1,{...acc,[ai]:s.slice(st,g)});
+    /* no separator: try every length, the rest must still parse */
+    for(let e=s.length;e>st;e--){const r=go(e,{...acc,[ai]:s.slice(st,e)});if(r)return r}return null};
+  const r=go(0,{});if(!r||!r['01'])return null;
+  let exp='';if(r['17']){const y=2000+ +r['17'].slice(0,2),m=+r['17'].slice(2,4),d=+r['17'].slice(4,6);exp=dayKey(d?new Date(y,m-1,d):new Date(y,m,0))}
+  return {gtin:r['01'].replace(/^0/,''),gtin14:r['01'],exp,batch:r['10']||'',serial:r['21']||''}}
+const gtinItem=g=>items().find(it=>(it.gtins||[]).includes(g));
+async function zxDecode(cv){
+  if(window.BarcodeDetector){try{if(!SCAN.bd)SCAN.bd=new BarcodeDetector({formats:['data_matrix','qr_code','ean_13','code_128']});const r=await SCAN.bd.detect(cv);if(r[0])return r[0].rawValue}catch(e){SCAN.bd=null;window.__noBD=1}}
+  if(!window.ZXing)return null;const Z=ZXing;const ctx=cv.getContext('2d',{willReadFrequently:true});const d=ctx.getImageData(0,0,cv.width,cv.height).data;const L=new Uint8ClampedArray(cv.width*cv.height);
+  for(let i=0,j=0;j<L.length;i+=4,j++)L[j]=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000;
+  if(!SCAN.rd){SCAN.rd=new Z.MultiFormatReader();const h=new Map();h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.DATA_MATRIX,Z.BarcodeFormat.QR_CODE,Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.CODE_128]);h.set(Z.DecodeHintType.TRY_HARDER,true);SCAN.rd.setHints(h)}
+  try{const r=SCAN.rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(L,cv.width,cv.height))));return r.getText()}catch(e){return null}}
+function scanStop(){if(!SCAN)return;SCAN.on=false;if(SCAN.st)SCAN.st.getTracks().forEach(t=>t.stop());SCAN.st=null}
+function scanModal(){scanStop();SCAN={on:false};
+  openModal('<h3>📷 مسح باركود العلبة <span class="badge warn">تجريبي</span>'+X+'</h3><p class="small muted" style="margin-top:0">وجّه الكاميرا على الرمز المربع الصغير (DataMatrix) في علبة الدواء، وقرّبه حتى يكون واضحاً.</p>'+
+   '<div style="position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3"><video id="scv" playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:22%;border:3px solid #fff;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35)"></div></div>'+
+   '<div id="scs" class="small muted" style="margin:8px 0">جارٍ تشغيل الكاميرا…</div><div id="scr"></div>'+
+   '<div class="foot"><label class="btn" style="cursor:pointer">🖼 من صورة<input type="file" accept="image/*" capture="environment" id="scf" hidden></label><button class="btn" id="scg">🔄 مسح جديد</button><button class="btn" data-act="closeModal">إغلاق</button></div>',
+  async sh=>{const st=sh.querySelector('#scs'),v=sh.querySelector('#scv'),cv=document.createElement('canvas');
+    const obs=new MutationObserver(()=>{if(!document.body.contains(v)){scanStop();obs.disconnect()}});obs.observe(document.body,{childList:true,subtree:true});
+    zxLoad().catch(()=>{if(!window.BarcodeDetector)st.textContent='تعذّر تحميل قارئ الباركود — تأكد من الإنترنت'});
+    const show=raw=>{SCAN.on=false;if(navigator.vibrate)navigator.vibrate(80);scanResult(sh.querySelector('#scr'),raw);st.textContent='✅ تمت القراءة'};
+    const loop=async()=>{if(!SCAN||!SCAN.on)return;if(v.readyState>=2&&v.videoWidth){const w=v.videoWidth,h=v.videoHeight,c=Math.min(w,h)*.7;cv.width=cv.height=Math.min(900,Math.round(c));cv.getContext('2d',{willReadFrequently:true}).drawImage(v,(w-c)/2,(h-c)/2,c,c,0,0,cv.width,cv.height);
+      const t=await zxDecode(cv);if(t)return show(t)}setTimeout(loop,180)};
+    const start=async()=>{sh.querySelector('#scr').innerHTML='';try{if(!SCAN.st){SCAN.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=SCAN.st;await v.play()}
+      SCAN.on=true;st.textContent='📷 جارٍ البحث عن الرمز…';loop()}catch(e){st.textContent='تعذّر فتح الكاميرا — اسمح للمتصفح باستخدامها، أو استخدم «من صورة»'}};
+    sh.querySelector('#scg').onclick=start;
+    sh.querySelector('#scf').onchange=async e=>{const f=e.target.files[0];if(!f)return;st.textContent='جارٍ قراءة الصورة…';try{await zxLoad()}catch(x){}
+      const img=new Image();img.onload=async()=>{const sc=Math.min(1,1600/Math.max(img.width,img.height));cv.width=img.width*sc;cv.height=img.height*sc;cv.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,cv.width,cv.height);const t=await zxDecode(cv);URL.revokeObjectURL(img.src);if(t)show(t);else st.textContent='لم يُعثر على رمز في الصورة — قرّب الكاميرا من الرمز وجرّب مرة ثانية'};img.src=URL.createObjectURL(f)};
+    start()})}
+function scanResult(box,raw){const g=gs1Parse(raw);const vis=String(raw).replace(/\u001d/g,'‹GS›');
+  if(!g){box.innerHTML='<div class="note">تمت قراءة رمز لكنه ليس بصيغة GS1 الدوائية:<div dir="ltr" class="small" style="word-break:break-all;margin-top:4px">'+esc(vis)+'</div></div>';return}
+  const it=gtinItem(g.gtin),d=g.exp?daysTo(g.exp):null;
+  const bt=it?batches(it).find(b=>b.exp===g.exp||(g.batch&&b.b===g.batch)):null;
+  box.innerHTML='<table class="rc"><tbody><tr><td>رقم المنتج (GTIN)</td><td dir="ltr">'+esc(g.gtin14)+'</td></tr><tr><td>تاريخ الانتهاء</td><td>'+(g.exp?fmtDate(g.exp)+(d<0?' <span class="badge danger">منتهي</span>':d<=S.settings.expiryDays?' <span class="badge warn">قريب الانتهاء</span>':''):'—')+'</td></tr><tr><td>رقم التشغيلة</td><td dir="ltr">'+esc(g.batch||'—')+'</td></tr><tr><td>الرقم التسلسلي</td><td dir="ltr">'+esc(g.serial||'—')+'</td></tr></tbody></table>'+
+   (it?'<div class="note" style="margin-top:10px">الصنف: <b>'+esc(itemLabel(it))+'</b><br>الرصيد '+qtyOf(it)+' '+esc(it.unit||'')+(g.exp?(bt?' · هذا التاريخ موجود في تشغيلاته (الرصيد '+bt.q+')':' · <b>هذا التاريخ غير موجود في تشغيلاته</b>'):'')+'</div><div class="foot"><button class="btn pri" id="sco">فتح الصنف</button><button class="btn" id="scu">فك الربط</button></div>'
+   :(P('items')?'<div class="note warn" style="margin-top:10px">هذا الباركود غير مربوط بصنف. اختر الصنف مرة وحدة، وبعدها يتعرّف عليه البرنامج دائماً:</div><div class="field" style="margin-top:8px"><input class="input" id="scq" placeholder="ابحث باسم الصنف…"></div><div id="scl" class="list" style="max-height:220px;overflow:auto"></div>':'<div class="note" style="margin-top:10px">هذا الباركود غير مربوط بصنف بعد.</div>'))+
+   '<details class="small muted" style="margin-top:8px"><summary>النص المقروء</summary><div dir="ltr" style="word-break:break-all">'+esc(vis)+'</div></details>';
+  if(it){box.querySelector('#sco').onclick=()=>{scanStop();itemView(it.id)};box.querySelector('#scu').onclick=async()=>{await upd('items',it.id,{gtins:(it.gtins||[]).filter(x=>x!==g.gtin)});scanResult(box,raw)};return}
+  const q=box.querySelector('#scq');if(!q)return;const list=()=>{const t=q.value.trim().toLowerCase();const r=items().filter(x=>!t||itemLabel(x).toLowerCase().includes(t)||String(x.generic||'').toLowerCase().includes(t)).slice(0,30);
+    box.querySelector('#scl').innerHTML=r.map(x=>'<div class="row" data-pick="'+esc(x.id)+'" style="cursor:pointer"><div class="main"><div class="t">'+esc(itemLabel(x))+'</div><div class="s">'+esc(x.generic||'')+'</div></div></div>').join('')||'<div class="muted small" style="padding:8px">لا نتائج</div>';
+    box.querySelectorAll('[data-pick]').forEach(r=>r.onclick=async()=>{const x=S.items.get(r.dataset.pick);await upd('items',x.id,{gtins:[...new Set([...(x.gtins||[]),g.gtin])]});toast('تم ربط الباركود بـ '+itemLabel(x));scanResult(box,raw)})};
+  q.oninput=list;list()}
+Object.assign(A,{scan:()=>scanModal()});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const f=A[t.dataset.act];if(f){e.preventDefault();const need=ACT_PERM[t.dataset.act];if(need&&!(need==='mgr'?isMgr():P(need))){toast('ليست لديك صلاحية لهذا الإجراء');return}f(t.dataset.id,t)}});
 $('#main').addEventListener('input',e=>{
   const t=e.target;
