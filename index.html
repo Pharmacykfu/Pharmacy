@@ -267,16 +267,21 @@ fs.doc('settings/logos').get().then(g=>{if(g.exists){FB_cacheHead(g.data());cons
 const $g=s=>G.querySelector(s);
 const ERR={'auth/invalid-credential':t('الإيميل أو كلمة المرور غير صحيحة','Wrong email or password'),'auth/wrong-password':t('كلمة المرور غير صحيحة','Wrong password'),'auth/user-not-found':t('لا يوجد حساب بهذا الإيميل — اختر «أول دخول»','No account for this email — choose “First sign-in”'),'auth/invalid-email':t('الإيميل غير صحيح','Invalid email'),'auth/email-already-in-use':t('هذا الإيميل له حساب — سجّل الدخول أو اختر «نسيت كلمة المرور»','This email already has an account — sign in or choose “Forgot password”'),'auth/weak-password':t('كلمة المرور 6 أحرف على الأقل','Password must be at least 6 characters'),'auth/too-many-requests':t('محاولات كثيرة، انتظر قليلاً ثم حاول','Too many attempts, wait a moment and try again'),'auth/network-request-failed':t('تحقق من الاتصال بالإنترنت','Check your internet connection')};
 const em=x=>ERR[x&&x.code]||(t('حدث خطأ: ','Error: ')+(x&&x.message||''));
+/* a username is turned into its email: logins/{username} = {e} (readable one at a time, never listed) */
+async function toMail(v){v=String(v||'').trim().toLowerCase();if(v.includes('@'))return v;
+  let g=null;try{g=await fs.doc('logins/'+v).get({source:'server'})}catch(x){}
+  if(g&&g.exists&&g.data().e)return g.data().e;throw {code:'x',message:t('اسم المستخدم غير معروف — جرّب بالإيميل','Unknown username — try your email')}}
+window.FB_toMail=toMail;
 function showLogin(mode){const reg=mode==='reg';
-  gate('<form id="f"><label>'+t('الإيميل','Email')+'</label><input type="email" name="e" autocomplete="username" required value="'+(localStorage.getItem('fb_last')||'')+'">'+
+  gate('<form id="f"><label>'+(reg?t('الإيميل','Email'):t('الإيميل أو اسم المستخدم','Email or username'))+'</label><input type="'+(reg?'email':'text')+'" name="e" dir="ltr" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" required value="'+(localStorage.getItem('fb_last')||'')+'">'+
    '<label>'+(reg?t('اختر كلمة مرور (6 أحرف أو أكثر)','Choose a password (6+ characters)'):t('كلمة المرور','Password'))+'</label><div class="pw"><input type="password" name="p" autocomplete="'+(reg?'new-password':'current-password')+'" required><button type="button" class="eye" aria-label="show">👁</button></div>'+
    (reg?'<label>'+t('تأكيد كلمة المرور','Confirm password')+'</label><div class="pw"><input type="password" name="p2" autocomplete="new-password" required><button type="button" class="eye">👁</button></div>':'<label class="ck"><input type="checkbox" name="r" '+(localStorage.getItem('fb_rem')!=='0'?'checked':'')+'> '+t('تذكرني على هذا الجهاز','Remember me on this device')+'</label>')+
    '<button type="submit">'+(reg?t('إنشاء كلمة المرور','Create password'):t('تسجيل الدخول','Sign in'))+'</button><div class="er" id="er"></div></form>'+
    (reg?'<button class="g" id="sw">'+t('لدي كلمة مرور — تسجيل الدخول','I have a password — sign in')+'</button>':'<button class="g" id="sw">'+t('أول دخول؟ أنشئ كلمة مرورك','First sign-in? Create your password')+'</button><button class="g" id="fg">'+t('نسيت كلمة المرور؟','Forgot password?')+'</button>'));
   $g('#sw').onclick=()=>showLogin(reg?'':'reg');
-  const fg=$g('#fg');if(fg)fg.onclick=async()=>{const e=$g('[name=e]').value.trim().toLowerCase();if(!e){$g('#er').textContent=t('اكتب إيميلك أولاً','Enter your email first');return}try{await auth.sendPasswordResetEmail(e);$g('#er').innerHTML='<span class="ok">'+t('أرسلنا رابط تعيين كلمة المرور إلى إيميلك (راجع البريد غير المرغوب أيضاً)','We sent a password reset link to your email (check junk too)')+'</span>'}catch(x){$g('#er').textContent=em(x)}};
-  $g('#f').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));const e=d.e.trim().toLowerCase();const b=ev.target.querySelector('button');b.disabled=true;$g('#er').textContent='';
-    try{localStorage.setItem('fb_last',e);
+  const fg=$g('#fg');if(fg)fg.onclick=async()=>{let e=$g('[name=e]').value.trim().toLowerCase();if(!e){$g('#er').textContent=t('اكتب إيميلك أولاً','Enter your email first');return}try{e=await toMail(e);await auth.sendPasswordResetEmail(e);$g('#er').innerHTML='<span class="ok">'+t('أرسلنا رابط تعيين كلمة المرور إلى إيميلك (راجع البريد غير المرغوب أيضاً)','We sent a password reset link to your email (check junk too)')+'</span>'}catch(x){$g('#er').textContent=em(x)}};
+  $g('#f').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));let e=d.e.trim().toLowerCase();const b=ev.target.querySelector('button');b.disabled=true;$g('#er').textContent='';
+    try{localStorage.setItem('fb_last',e);if(!reg)e=await toMail(e);
       if(reg){if(d.p!==d.p2)throw {code:'x',message:t('كلمتا المرور غير متطابقتين','Passwords do not match')};await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);const c=await auth.createUserWithEmailAndPassword(e,d.p);await c.user.sendEmailVerification()}
       else{const r=!!d.r;localStorage.setItem('fb_rem',r?'1':'0');await auth.setPersistence(r?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION);await auth.signInWithEmailAndPassword(e,d.p)}}
     catch(x){$g('#er').textContent=x.code==='x'?x.message:em(x);b.disabled=false}}}
@@ -4718,6 +4723,7 @@ const FB_REM=localStorage.getItem('fb_rem')!=='0';
 function bumpIdle(){clearTimeout(idleTimer);if(SESSION&&!FB_REM)idleTimer=setTimeout(()=>logout('تم تسجيل الخروج لعدم النشاط'),IDLE_MIN*60000)}
 /* sign-ins linked to an account by an email it no longer has (or a deleted account) stop working */
 async function fbRevoke(u,keep){try{const q=await FB_fs.collection('uids').where('u','==',u).get();for(const d of q.docs){if(!keep||d.data().email!==keep)await d.ref.delete()}}catch(e){}}
+async function fbLogin(u,mail){try{if(mail)await FB_fs.doc('logins/'+u).set({e:mail});else await FB_fs.doc('logins/'+u).delete()}catch(e){}}
 async function fbInvite(u,mail,old){if(old&&old!==mail){try{await FB_fs.doc('invites/'+old).delete()}catch(e){}}if(mail)await FB_fs.doc('invites/'+mail).set({u,at:new Date().toISOString()})}
 async function fbReset(mail){try{await FB_auth.sendPasswordResetEmail(mail);toast('أُرسل رابط تعيين كلمة المرور إلى '+mail)}catch(e){toast('تعذّر الإرسال: '+(e.code||e.message))}}
 function userModal(id){
@@ -4748,9 +4754,9 @@ function userModal(id){
       const perms={};sh.querySelectorAll('[data-perm]').forEach(c=>perms[c.dataset.perm]=c.checked);
       const o={...(a?clean(a):{createdAt:new Date().toISOString()}),username:u,displayName:d.dn.trim(),title:d.title.trim(),role:d.role==='admin'?'admin':'staff',perms,active,email:mail,svc:sh.querySelector('#usvc').checked};if(!o.svc)delete o.svc;delete o.hash;delete o.salt;
       sh.querySelector('#us').disabled=true;
-      if(await safe(async()=>{await put('accounts',u,o);await fbInvite(u,mail,a&&a.email);if(a&&a.email&&a.email!==mail)await fbRevoke(u,mail)})){closeModal();toast('تم الحفظ — أرسل للموظف رابط البرنامج ليختار «أول دخول» بإيميله')}else sh.querySelector('#us').disabled=false};
+      if(await safe(async()=>{await put('accounts',u,o);await fbInvite(u,mail,a&&a.email);if(a&&a.email&&a.email!==mail)await fbRevoke(u,mail);await fbLogin(u,mail)})){closeModal();toast('تم الحفظ — أرسل للموظف رابط البرنامج ليختار «أول دخول» بإيميله')}else sh.querySelector('#us').disabled=false};
     f.onsubmit=save;sh.querySelector('#us').onclick=save;
-    const dd=sh.querySelector('#ud');if(dd)dd.onclick=()=>{if(a.role==='admin'&&admins.length<=1){toast('لا يمكن حذف آخر مدير');return}askConfirm('حذف المستخدم '+(a.displayName||a.username)+'؟ تبقى سنداته في السجل.','حذف',()=>safe(async()=>{await del('accounts',a.username);if(a.email)try{await FB_fs.doc('invites/'+a.email).delete()}catch(e){}await fbRevoke(a.username,null);}))};
+    const dd=sh.querySelector('#ud');if(dd)dd.onclick=()=>{if(a.role==='admin'&&admins.length<=1){toast('لا يمكن حذف آخر مدير');return}askConfirm('حذف المستخدم '+(a.displayName||a.username)+'؟ تبقى سنداته في السجل.','حذف',()=>safe(async()=>{await del('accounts',a.username);if(a.email)try{await FB_fs.doc('invites/'+a.email).delete()}catch(e){}await fbRevoke(a.username,null);await fbLogin(a.username,null);}))};
   });
 }
 function myAccountModal(){
@@ -4783,6 +4789,9 @@ async function fbInstall(){if(window.matchMedia&&matchMedia('(display-mode: stan
 /* never sign someone out just because the account list has not arrived from the server yet */
 const _checkSession0=checkSession;let FB_SRVACC=0;
 checkSession=function(){if(SESSION&&!S.accounts.has(SESSION)&&FB_SRVACC<1){FB_SRVACC++;setTimeout(()=>{FB_SRVACC=2;_checkSession0()},8000);return}_checkSession0()};
+
+(function fbLoginsSync(){if(!FBME||!FBME.admin||!S.accounts.size){setTimeout(fbLoginsSync,3000);return}
+  (async()=>{for(const a of S.accounts.values()){if(a.email&&a.active!==false){try{const g=await FB_fs.doc('logins/'+a.username).get();if(!g.exists||g.data().e!==a.email)await fbLogin(a.username,a.email)}catch(e){}}}})()})();
 
 </script>
 </body>
