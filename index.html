@@ -1594,9 +1594,9 @@ function rxRepDoc(){
   const [a,b]=rxRange(),{t,days}=rxTotals(a,b),p=ST.rxP||'day';const total=Object.values(t).reduce((x,y)=>x+y,0);
   const staff=[...new Set([...hrStaff(),...Object.keys(t)])].filter(u=>u!==RXF).sort((x,y)=>(t[y]||0)-(t[x]||0));
   /* notes column: leave taken inside the report period (type, working days, dates) */
-  const lvNote=u=>leavesList().filter(l=>l.user===u&&l.from<=b&&l.to>=a).sort((x,y)=>x.from.localeCompare(y.from)).map(l=>{const f=l.from>a?l.from:a,e=l.to<b?l.to:b;
-    let wd=0;for(const x=new Date(f+'T00:00:00');dayKey(x)<=e;x.setDate(x.getDate()+1))if(!isWeekend(dayKey(x)))wd++;
-    const ty=(LTYPES.find(x=>x[0]===l.type)||['','إجازة'])[1];return 'إجازة '+ty+(wd?' — '+(wd===1?'يوم واحد':wd===2?'يومان':wd<=10?wd+' أيام':wd+' يوماً'):'')+(a===b?'':'\n'+(f===e?fmtDate(f):fmtDate(f)+' - '+fmtDate(e)))}).join('\n');
+  /* notes column: one short line — total working days on leave inside the period */
+  const lvNote=u=>{let wd=0;leavesList().filter(l=>l.user===u&&l.from<=b&&l.to>=a).forEach(l=>{const f=l.from>a?l.from:a,e=l.to<b?l.to:b;for(const x=new Date(f+'T00:00:00');dayKey(x)<=e;x.setDate(x.getDate()+1))if(!isWeekend(dayKey(x)))wd++});
+    return wd?'في إجازة '+(wd===1?'يوم واحد':wd===2?'يومين':wd<=10?wd+' أيام':wd+' يوم'):''};
   const rows=staff.map(u=>{const n=t[u]||0;const ud=[...S.rx.values()].filter(r=>r.date>=a&&r.date<=b&&num((r.counts||{})[u])>0).length;return [accName(u),n.toLocaleString(LOC),(total?Math.round(n/total*100):0)+'%',String(ud),ud?String(Math.round(n/ud)):'—',lvNote(u)]});
   if(t[RXF])rows.push(['صيادلة سابقون',t[RXF].toLocaleString(LOC),(total?Math.round(t[RXF]/total*100):0)+'%','','—','']);
   rows.push(['الإجمالي',total.toLocaleString(LOC),'100%',String(days),days?String(Math.round(total/days)):'—','']);
