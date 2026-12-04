@@ -3357,7 +3357,6 @@ function vToday(){
   const sd=slowData(90);const risk=[...sd.dead,...sd.slow].filter(slowRisk).length;if(risk)sg.push(['📦',risk+' صنف قد ينتهي قبل صرفه — بلّغ الأطباء بتوفره أو أرجعه للمستودع مبكراً','repSlow','']);
   const low=its.filter(isLow).length;if(low&&P('reports'))sg.push(['🛒',low+' صنف تحت الحد الأدنى — جهّز طلب الاحتياج من المستودع','repNeed','']);
   const soon30=its.filter(it=>batches(it).some(b=>{const x=daysTo(b.exp);return x>=0&&x<=30})).length;if(soon30)sg.push(['⏳',soon30+' صنف ينتهي خلال 30 يوماً — قدّمه في الصرف (FEFO)','goInv','soon']);
-  {const cw=ctlForMe().length;if(cw)sg.unshift(['✍',cw+' حركة لأدوية مراقبة تنتظر توقيعك كشاهد','ctlReg',''])}
   if(isMgr()&&mode!=='local'){const bk=S.hrcfg.get('backup');const age=bk&&bk.at?Math.floor((Date.now()-new Date(bk.at))/864e5):null;if(age===null||age>=7)sg.push(['💾',age===null?'لم تُنزّل نسخة احتياطية كاملة بعد — نزّلها من الإعدادات':'آخر نسخة احتياطية قبل '+age+' يوم — نزّل نسخة جديدة','settings',''])}
   if(isMgr()&&pwReqs().length)sg.unshift(['🔑',pwReqs().length+' طلب إعادة تعيين كلمة مرور من: '+pwReqs().map(r=>shortName(r.u)).join('، '),'tab','users']);
   const ne=frmNewErr();if(ne)sg.push(['⚠',ne+' بلاغ خطأ دوائي جديد بانتظار المراجعة','frmGo','err']);
@@ -3675,7 +3674,7 @@ function vRep(){
      '<div class="row" data-act="repNeed"><div class="main"><div class="t">🛒 طلب احتياج من المستودع</div><div class="s">حسب معدل الصرف ومدة التوريد — الكمية المطلوبة لكل صنف</div></div><div class="end">‹</div></div>'+
      (isMgr()?'<div class="row" data-act="needCfg"><div class="main"><div class="t">⚙ إعدادات طلب الاحتياج</div><div class="s">أسابيع التغطية ('+needCfg().cover+') ومدة التوريد ('+needCfg().lead+' يوم)</div></div><div class="end">‹</div></div>':'')+
      '<div class="row" data-act="repShortDocs"><div class="main"><div class="t">👨‍⚕️ النواقص وبدائلها للأطباء</div><div class="s">قائمة تُرسل للعيادات: الناقص الحين وما يُصرف بدله</div></div><div class="end">‹</div></div>'+
-     '<div class="row" data-act="ctlReg"><div class="main"><div class="t">🔐 سجل الأدوية المراقبة</div><div class="s">كل حركة بتوقيع صيدلي ثاني كشاهد، مع الرصيد المتتابع</div></div><div class="end">‹</div></div>'+
+     '<div class="row" data-act="ctlReg"><div class="main"><div class="t">🔐 سجل الأدوية المراقبة</div><div class="s">صرف وصفات رقيب (إرفاق PDF وخصم الكميات) والرصيد المتتابع لكل صنف</div></div><div class="end">‹</div></div>'+
      '<div class="row" data-act="repSlow"><div class="main"><div class="t">📦 الأصناف الراكدة وبطيئة الحركة</div><div class="s">أصناف لم تُصرف منذ فترة، ورصيد يزيد عن الحاجة، وما قد ينتهي قبل صرفه</div></div><div class="end">‹</div></div>'+
      '<div class="row" data-act="repExpiry"><div class="main"><div class="t">تقرير الصلاحية</div><div class="s">التشغيلات المنتهية والقريبة من الانتهاء</div></div><div class="end">‹</div></div>'+
      '<div class="row" data-act="repStock"><div class="main"><div class="t">كشف الجرد الحالي</div><div class="s">جميع الأصناف بأرصدتها وتشغيلاتها</div></div><div class="end">‹</div></div>'+
@@ -4039,14 +4038,14 @@ function pdfStockRows(items){const out=[];const pages={};items.forEach(it=>{(pag
 function stockTarget(rows){const m={};rows.forEach(r=>{m[r.exp||'']=(m[r.exp||'']||0)+r.q});let neg=0;Object.keys(m).forEach(k=>{if(m[k]<0){neg+=-m[k];m[k]=0}});
   Object.keys(m).sort().forEach(k=>{if(neg>0&&m[k]>0){const t=Math.min(m[k],neg);m[k]-=t;neg-=t}});return m}
 function stockPdfPreview(box,rows,fname,manual){manual=manual||{...((S.hrcfg.get('stockmap')||{}).map||{})};Object.keys(manual).forEach(k=>{if(!S.items.get(manual[k]))delete manual[k]});const idx=buildIndex();const by=new Map(),bad=[];
-  rows.forEach(r=>{const it=manual[r.desc]?S.items.get(manual[r.desc]):matchRow(idx,r.desc,'','');if(!it){bad.push(r);return}if(!by.has(it.id))by.set(it.id,{it,rows:[]});by.get(it.id).rows.push(r)});
+  const ctlSkip=new Set();rows.forEach(r=>{const it=manual[r.desc]?S.items.get(manual[r.desc]):matchRow(idx,r.desc,'','');if(!it){bad.push(r);return}if(it.controlled){ctlSkip.add(it.id);return}if(!by.has(it.id))by.set(it.id,{it,rows:[]});by.get(it.id).rows.push(r)});
   const res=[...by.values()].map(o=>{const tg=stockTarget(o.rows),cur={};batches(o.it).forEach(b=>{cur[b.exp]=(cur[b.exp]||0)+b.q});const newQ=Object.values(tg).reduce((a,b)=>a+b,0);
     const diff=[...new Set([...Object.keys(tg),...Object.keys(cur)])].map(e=>({exp:e,d:(tg[e]||0)-(cur[e]||0)})).filter(x=>x.d);return {...o,tg,cur:qtyOf(o.it),newQ,diff}});
-  const missing=items().filter(it=>!by.has(it.id)&&qtyOf(it)>0);
+  const missing=items().filter(it=>!by.has(it.id)&&!it.controlled&&qtyOf(it)>0);
   const changed=res.filter(o=>o.diff.length);const badDesc=[...new Set(bad.map(r=>r.desc))];
   const dec=changed.reduce((a,o)=>a+o.diff.filter(x=>x.d<0).reduce((s,x)=>s-x.d,0),0),inc=changed.reduce((a,o)=>a+o.diff.filter(x=>x.d>0).reduce((s,x)=>s+x.d,0),0);
   const opts=items().slice().sort((a,b)=>itemLabel(a).localeCompare(itemLabel(b))).map(it=>'<option value="'+esc(it.id)+'">'+esc(itemLabel(it))+'</option>').join('');
-  box.innerHTML='<div class="small muted">الملف: '+esc(fname)+' · '+rows.length+' سطر (عمود كبرى فقط)</div><div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">'+stat('أصناف مطابقة',res.length)+stat('بها فروقات',changed.length)+stat('غير مطابقة',badDesc.length)+'</div>'+
+  box.innerHTML='<div class="small muted">الملف: '+esc(fname)+' · '+rows.length+' سطر (عمود كبرى فقط)</div><div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">'+stat('أصناف مطابقة',res.length)+stat('بها فروقات',changed.length)+stat('غير مطابقة',badDesc.length)+'</div>'+(ctlSkip.size?'<div class="note small" style="margin-top:8px">🔐 '+ctlSkip.size+' صنف مراقَب في التقرير لم يُغيَّر — المراقَب يُخصم فقط من وصفات رقيب</div>':'')+
    (badDesc.length?'<div class="card" style="margin-top:12px;border-color:var(--warn)"><h3 style="margin:0 0 6px;font-size:15px;color:var(--warn)">أسطر لم تُطابق — اختر الصنف المقابل</h3><div class="list">'+badDesc.map(d=>{const q=bad.filter(r=>r.desc===d).reduce((a,r)=>a+r.q,0);return '<div class="row" style="cursor:default"><div class="main"><div class="t" dir="ltr" style="text-align:left">'+esc(d)+'</div><div class="s">كبرى: '+q+'</div></div><div class="end"><select class="input" data-sm="'+esc(d)+'" style="width:170px"><option value="">— تجاهل —</option>'+opts+'</select></div></div>'}).join('')+'</div></div>':'')+
    (changed.length?'<div class="sec-h" style="margin-top:14px"><h2 style="font-size:15px">الفروقات</h2><span class="small muted">استهلاك '+dec+(inc?' · زيادة '+inc:'')+'</span></div><div style="max-height:300px;overflow:auto"><table class="rc"><thead><tr><th>الصنف</th><th class="n">بالنظام</th><th class="n">بالتقرير</th><th class="n">الفرق</th></tr></thead><tbody>'+
      changed.map(o=>{const d=o.newQ-o.cur;return '<tr><td>'+esc(itemLabel(o.it))+(o.diff.length>1||o.diff.some(x=>x.d>0)?'<div class="small muted">'+o.diff.map(x=>(x.exp?fmtDate(x.exp):'بدون تاريخ')+': '+(x.d>0?'+':'')+x.d).join(' · ')+'</div>':'')+'</td><td class="n">'+o.cur+'</td><td class="n">'+o.newQ+'</td><td class="n" dir="ltr" style="color:'+(d<0?'var(--danger)':d>0?'var(--ok)':'inherit')+'">'+(d>0?'+':'')+d+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">لا توجد فروقات في الأصناف المطابقة</div>')+
@@ -4056,7 +4055,7 @@ function stockPdfPreview(box,rows,fname,manual){manual=manual||{...((S.hrcfg.get
   box.querySelectorAll('[data-sm]').forEach(sel=>{if(manual[sel.dataset.sm])sel.value=manual[sel.dataset.sm];sel.onchange=()=>{const m={...manual};if(sel.value)m[sel.dataset.sm]=sel.value;else delete m[sel.dataset.sm];stockPdfPreview(box,rows,fname,m)}});
   const ap=box.querySelector('#c_apply');if(ap)ap.onclick=()=>{const z=box.querySelector('#c_zero');const all=[...changed];if(z&&z.checked)missing.forEach(it=>all.push({it,tg:{}}));applyStockPdf(all,box.querySelector('#c_note').value.trim(),ap,box.querySelector('#c_prog'),manual)}}
 async function applyStockPdf(list,note,btn,prog,manual){btn.disabled=true;const lines=[];if(manual&&Object.keys(manual).length)await safe(()=>put('hrcfg','stockmap',{map:manual}));
-  for(const o of list){const it=S.items.get(o.it.id);if(!it)continue;const cur={};batches(it).forEach(b=>{(cur[b.exp]=cur[b.exp]||[]).push(b)});const parts=[];
+  for(const o of list){const it=S.items.get(o.it.id);if(!it||it.controlled)continue;const cur={};batches(it).forEach(b=>{(cur[b.exp]=cur[b.exp]||[]).push(b)});const parts=[];
     const exps=[...new Set([...Object.keys(o.tg),...Object.keys(cur)])];
     exps.forEach(e=>{const have=(cur[e]||[]).reduce((a,b)=>a+b.q,0);let d=(o.tg[e]||0)-have;if(!d)return;
       if(d<0){for(const b of cur[e]){if(d>=0)break;const t=Math.min(b.q,-d);parts.push({b:b.b,exp:e,q:-t});d+=t}}
@@ -4188,28 +4187,74 @@ function repShortDocs(){const its=items().filter(it=>!it.hidden&&(usableOf(it)==
   reportModal(mode=>{const nc=nameCols(mode,.45);return {title:'الأدوية الناقصة وبدائلها المتوفرة',sub:'للأطباء — كما في '+fmtDate(todayKey()),head:[...nc.head,'الحالة','البديل المتوفر'],widths:[...nc.w,.15,.4],
     rows:rows.map(r=>[...nc.vals(r.it),r.st,r.alts.length?r.alts.map(x=>itemLabel(x)).join('، '):'لا يوجد بديل حالياً']),sign:['مدير الصيدلية']}})}
 
-/* ---- 5) controlled drugs: every movement needs a second pharmacist as witness; register with running balance ---- */
+/* ---- 5) controlled drugs: dispensed through the Raqeeb platform; the Raqeeb prescription (PDF) is attached here and its quantities deducted ---- */
 const isCtlMove=m=>!m.cancelled&&(m.ctl||(Array.isArray(m.items)&&m.items.some(l=>{const it=S.items.get(l.mid);return it&&it.controlled})));
-const ctlPending=()=>[...S.moves.values()].filter(m=>isCtlMove(m)&&!m.wit).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-const ctlForMe=()=>ctlPending().filter(m=>m.byId!==SESSION);
 const lineDelta=l=>Array.isArray(l.parts)&&l.parts.length?l.parts.reduce((a,p)=>a+num(p.q),0):0;
 function ctlRows(mid,a,b){const it=S.items.get(mid);if(!it)return [];
   const ms=[...S.moves.values()].filter(m=>!m.cancelled&&Array.isArray(m.items)&&m.items.some(l=>l.mid===mid)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
   let bal=qtyOf(it)-ms.reduce((s,m)=>s+m.items.filter(l=>l.mid===mid).reduce((t,l)=>t+lineDelta(l),0),0);const out=[];
   for(const m of ms){const d=m.items.filter(l=>l.mid===mid).reduce((t,l)=>t+lineDelta(l),0);bal+=d;const k=dayKey(new Date(m.date));if(k<a||k>b)continue;
     out.push({m,k,inQ:d>0?d:0,outQ:d<0?-d:0,bal})}return out}
-function ctlModal(mid,ym){const ctl=items().filter(it=>it.controlled).sort((a,b)=>itemLabel(a).localeCompare(itemLabel(b)));ym=ym||todayKey().slice(0,7);const [y,mo]=ym.split('-').map(Number);const a=ym+'-01',b=dayKey(new Date(y,mo,0));
-  const pend=ctlPending();
-  openModal('<h3>🔐 سجل الأدوية المراقبة'+X+'</h3>'+
-   (pend.length?'<div class="card" style="border:2px solid var(--warn)"><div class="alert-h"><span>✍ بانتظار توقيع الشاهد <span class="badge warn">'+pend.length+'</span></span></div><div class="list">'+pend.slice(0,20).map(m=>'<div class="row" style="cursor:default"><div class="main"><div class="t">'+esc((MT[m.type]||{}).l||m.type)+' · '+esc(m.no||'')+'</div><div class="s">'+fmtDT(m.date)+' · '+esc(m.by||'')+' · '+esc(m.items.filter(l=>{const it=S.items.get(l.mid);return it&&it.controlled}).map(l=>l.name+' ('+Math.abs(lineDelta(l)||int(l.qty))+')').join('، '))+'</div></div><div class="end">'+(m.byId!==SESSION?'<button class="btn sm pri" data-wit="'+esc(m.id)+'">✓ أشهد</button>':'<span class="small muted">ينتظر زميل</span>')+'</div></div>').join('')+'</div></div>':'<div class="note small">✓ كل حركات الأدوية المراقبة موقّعة من شاهد</div>')+
-   (ctl.length?'<div class="field" style="margin-top:12px"><label>الصنف</label><select class="input" id="ctli">'+ctl.map(it=>'<option value="'+esc(it.id)+'"'+(it.id===mid?' selected':'')+'>'+esc(itemLabel(it))+'</option>').join('')+'</select></div><div class="field"><label>الشهر</label><input class="input" type="month" id="ctlm" value="'+ym+'"></div>'+
-     (()=>{const id=mid||ctl[0].id;const rows=ctlRows(id,a,b);return '<div style="overflow-x:auto;margin-top:8px"><table class="rc"><thead><tr><th>التاريخ</th><th>الحركة</th><th class="n">وارد</th><th class="n">صادر</th><th class="n">الرصيد</th><th>الصيدلي</th><th>الشاهد</th></tr></thead><tbody>'+
-       (rows.length?rows.map(r=>'<tr><td>'+fmtDate(r.k)+'</td><td>'+esc((MT[r.m.type]||{}).l||r.m.type)+'<div class="small muted">'+esc(r.m.no||'')+(r.m.fileNo?' · ملف '+esc(r.m.fileNo):'')+'</div></td><td class="n">'+(r.inQ||'')+'</td><td class="n">'+(r.outQ||'')+'</td><td class="n"><b>'+r.bal+'</b></td><td>'+esc(r.m.by||'')+'</td><td>'+(r.m.wit?esc(r.m.wit.n):'<span style="color:var(--warn)">—</span>')+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">لا توجد حركات في هذا الشهر</td></tr>')+'</tbody></table></div><div class="foot"><button class="btn pri" id="ctlp">🖨 PDF للشهر</button></div>'})():'<div class="empty">لا توجد أصناف معلّمة «مراقَب». علّم الصنف من تعديل الصنف ← صنف مراقَب.</div>'),
-  sh=>{sh.querySelectorAll('[data-wit]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.wit;if(await safe(()=>upd('moves',id,{wit:{u:SESSION,n:accName(SESSION),at:new Date().toISOString()}}))){toast('تم التوقيع كشاهد ✓');ctlModal(mid,ym)}});
-    const si=sh.querySelector('#ctli'),sm=sh.querySelector('#ctlm');if(si)si.onchange=()=>ctlModal(si.value,sm.value||ym);if(sm)sm.onchange=()=>ctlModal(si.value,sm.value||ym);
-    const pb=sh.querySelector('#ctlp');if(pb)pb.onclick=e=>{const id=si.value,it=S.items.get(id);const rows=ctlRows(id,a,b);
-      downloadPdf({title:'سجل الأدوية المراقبة',sub:itemLabel(it)+' · '+MONTHS_AR[mo-1]+' '+y,head:['التاريخ','الحركة','رقم السند','وارد','صادر','الرصيد','الصيدلي','الشاهد'],widths:[.11,.13,.15,.08,.08,.09,.18,.18],
-        rows:rows.map(r=>[fmtDate(r.k),(MT[r.m.type]||{}).l||r.m.type,(r.m.no||'')+(r.m.fileNo?' / '+r.m.fileNo:''),r.inQ?String(r.inQ):'',r.outQ?String(r.outQ):'',String(r.bal),r.m.by||'',r.m.wit?r.m.wit.n:'—']),sign:['الصيدلي المسؤول','مدير الصيدلية']},e.currentTarget)}})}
+const ctlItems=all=>items().filter(it=>it.controlled&&(all||qtyOf(it)>0)).sort((a,b)=>itemLabel(a).localeCompare(itemLabel(b)));
+const MOVE_LBL=m=>m.reason==='وصفة رقيب'?'وصفة رقيب':((MT[m.type]||{}).l||m.type);
+function ctlModal(mid,ym,all){ym=ym||todayKey().slice(0,7);const [y,mo]=ym.split('-').map(Number);const a=ym+'-01',b=dayKey(new Date(y,mo,0));
+  const avail=ctlItems(false),hiddenN=ctlItems(true).length-avail.length,list=all?ctlItems(true):avail;
+  if(!mid||!list.some(x=>x.id===mid))mid=list[0]&&list[0].id;
+  const monthOut=id=>ctlRows(id,a,b).reduce((s,r)=>s+r.outQ,0);
+  openModal('<h3>🔐 سجل الأدوية المراقبة'+X+'</h3><div class="foot top" style="margin-top:0"><button class="btn pri" id="rqb">📄 صرف وصفة رقيب</button></div>'+
+   (list.length?'<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:6px 0 10px">'+list.map(it=>'<button class="card" data-ci="'+esc(it.id)+'" style="text-align:start;padding:10px;cursor:pointer;border:2px solid '+(it.id===mid?'var(--brand)':'transparent')+'"><div class="small" dir="auto" style="font-weight:700;text-align:start">'+esc(itemLabel(it))+'</div><div style="display:flex;justify-content:space-between;margin-top:4px"><span class="small muted">الرصيد</span><b>'+qtyOf(it)+'</b></div><div style="display:flex;justify-content:space-between"><span class="small muted">صُرف هذا الشهر</span><b>'+monthOut(it.id)+'</b></div></button>').join('')+'</div>':'<div class="empty">لا يوجد صنف مراقَب متوفر حالياً</div>')+
+   (hiddenN?'<label class="check small" style="margin-bottom:8px"><input type="checkbox" id="ctla" '+(all?'checked':'')+'> إظهار المراقَب غير المتوفر ('+hiddenN+')</label>':'')+
+   (mid?'<div class="field"><label>الشهر</label><input class="input" type="month" id="ctlm" value="'+ym+'"></div>'+
+     (()=>{const rows=ctlRows(mid,a,b);return '<div style="overflow-x:auto;margin-top:8px"><table class="rc"><thead><tr><th>التاريخ</th><th>الحركة</th><th>الوصفة / المريض</th><th class="n">وارد</th><th class="n">صادر</th><th class="n">الرصيد</th><th>الصيدلي</th></tr></thead><tbody>'+
+       (rows.length?rows.map(r=>'<tr><td>'+fmtDate(r.k)+'</td><td>'+esc(MOVE_LBL(r.m))+'</td><td class="small">'+esc([r.m.rxNo?'وصفة '+r.m.rxNo:r.m.no,r.m.fileNo?'ملف '+r.m.fileNo:'',r.m.patient||''].filter(Boolean).join(' · '))+(r.m.att&&r.m.att.fileId?' <button class="btn ghost sm" data-att="'+esc(r.m.id)+'">📎</button>':'')+'</td><td class="n">'+(r.inQ||'')+'</td><td class="n">'+(r.outQ||'')+'</td><td class="n"><b>'+r.bal+'</b></td><td>'+esc(r.m.by||'')+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">لا توجد حركات في هذا الشهر</td></tr>')+'</tbody></table></div><div class="foot"><button class="btn" id="ctlp">🖨 PDF للصنف</button><button class="btn" id="ctlpa">🖨 PDF لكل المراقَب</button></div>'})():''),
+  sh=>{sh.querySelector('#rqb').onclick=()=>raqeebModal();
+    sh.querySelectorAll('[data-ci]').forEach(x=>x.onclick=()=>ctlModal(x.dataset.ci,ym,all));
+    const ca=sh.querySelector('#ctla');if(ca)ca.onchange=()=>ctlModal(mid,ym,ca.checked);
+    const sm=sh.querySelector('#ctlm');if(sm)sm.onchange=()=>ctlModal(mid,sm.value||ym,all);
+    sh.querySelectorAll('[data-att]').forEach(x=>x.onclick=()=>raqeebOpen(x.dataset.att));
+    const pdfFor=ids=>{const R=[];ids.forEach(id=>{const it=S.items.get(id);const rows=ctlRows(id,a,b);if(ids.length>1)R.push({group:itemLabel(it)+' — الرصيد الحالي '+qtyOf(it)});
+        rows.forEach(r=>R.push([fmtDate(r.k),MOVE_LBL(r.m),[r.m.rxNo||r.m.no,r.m.fileNo?'ملف '+r.m.fileNo:''].filter(Boolean).join(' / '),r.inQ?String(r.inQ):'',r.outQ?String(r.outQ):'',String(r.bal),r.m.by||'']))});return R};
+    const pb=sh.querySelector('#ctlp');if(pb)pb.onclick=e=>downloadPdf({title:'سجل الأدوية المراقبة',sub:itemLabel(S.items.get(mid))+' · '+MONTHS_AR[mo-1]+' '+y,head:['التاريخ','الحركة','الوصفة / الملف','وارد','صادر','الرصيد','الصيدلي'],widths:[.12,.14,.26,.09,.09,.1,.2],rows:pdfFor([mid]),sign:['الصيدلي المسؤول','مدير الصيدلية']},e.currentTarget);
+    const pa=sh.querySelector('#ctlpa');if(pa)pa.onclick=e=>downloadPdf({title:'سجل الأدوية المراقبة',sub:MONTHS_AR[mo-1]+' '+y,head:['التاريخ','الحركة','الوصفة / الملف','وارد','صادر','الرصيد','الصيدلي'],widths:[.12,.14,.26,.09,.09,.1,.2],rows:pdfFor(ctlItems(true).filter(it=>qtyOf(it)>0||ctlRows(it.id,a,b).length).map(it=>it.id)),sign:['الصيدلي المسؤول','مدير الصيدلية']},e.currentTarget)})}
+/* a Raqeeb prescription: attach the PDF, read what can be read from it, confirm, deduct */
+const RQ_NUM=/(?:رقم\s*الوصفة|Prescription\s*(?:No|Number|#)|Rx\s*(?:No|#))\s*[:#]?\s*([A-Za-z0-9\-\/]{4,})/i;
+async function raqeebRead(file){const out={text:'',rxNo:'',fileNo:'',patient:'',doctor:'',lines:[]};
+  try{const its=await pdfTextItems(await file.arrayBuffer());out.text=(its||[]).map(x=>x.s||x.str||'').join(' ').replace(/\s+/g,' ')}catch(e){}
+  const T=out.text;if(!T)return out;const m=T.match(RQ_NUM);if(m)out.rxNo=m[1];
+  const f=T.match(/(?:رقم\s*الملف|MRN|File\s*No)\s*[:#]?\s*(\d{4,})/i);if(f)out.fileNo=f[1];
+  const id=T.match(/(?:رقم\s*الهوية|الهوية|National\s*ID|ID\s*No)\s*[:#]?\s*(\d{10})/i);if(id&&!out.fileNo)out.fileNo=id[1];
+  /* any controlled item whose name (or active ingredient + strength) appears, with the nearest quantity after it */
+  const U=T.toUpperCase();
+  ctlItems(true).forEach(it=>{const keys=[itemLabel(it),it.name,genLabel(it)].filter(Boolean).map(k=>String(k).toUpperCase().replace(/\s+/g,' ').trim());
+    const first=keys.map(k=>k.split(' ').slice(0,2).join(' ')).find(k=>k.length>3&&U.includes(k));if(!first)return;
+    const at=U.indexOf(first),tail=T.slice(at,at+260);const q=tail.match(/(?:الكمية|Qty|Quantity|العدد)\s*[:#]?\s*(\d{1,4})/i)||tail.match(/\b(\d{1,3})\s*(?:TAB|CAP|حبة|كبسولة|قرص|AMP|أمبول)/i);
+    out.lines.push({mid:it.id,qty:q?int(q[1]):0})});
+  return out}
+function raqeebModal(pre){const ctl=ctlItems(false);let file=null,att=null;const st=pre||{lines:[{mid:'',qty:0}]};
+  const lineRow=(l,i)=>'<div class="row" style="cursor:default;gap:6px"><select class="input" data-lm="'+i+'" style="flex:1"><option value="">— اختر الصنف المراقَب —</option>'+ctl.map(it=>'<option value="'+esc(it.id)+'"'+(it.id===l.mid?' selected':'')+'>'+esc(itemLabel(it))+' (الرصيد '+usableOf(it)+')</option>').join('')+'</select><input class="input" data-lq="'+i+'" type="number" min="1" inputmode="numeric" value="'+(l.qty||'')+'" placeholder="الكمية" style="width:90px"><button class="btn ghost sm" data-lx="'+i+'">✕</button></div>';
+  openModal('<h3>📄 صرف وصفة رقيب'+X+'</h3><div class="note small">أرفق الوصفة الصادرة من منصة رقيب (PDF). يقرأ البرنامج منها ما يقدر، وأنت تتأكد من الأصناف والكميات قبل الخصم.</div>'+
+   '<label class="btn" style="cursor:pointer;margin:8px 0">📎 '+(st.fname?esc(st.fname):'إرفاق وصفة رقيب (PDF)')+'<input type="file" id="rqf" accept="application/pdf,.pdf,image/*" hidden></label><div id="rqs" class="small muted"></div>'+
+   '<form id="rqfm" class="form">'+fld('رقم الوصفة في رقيب *','rxNo',st.rxNo||'','required dir="ltr"')+fld('رقم الملف / الهوية','fileNo',st.fileNo||'','inputmode="numeric" dir="ltr"')+fld('اسم المريض','patient',st.patient||'')+fld('الطبيب','doctor',st.doctor||'')+'</form>'+
+   '<div class="small muted" style="margin:10px 0 4px">الأصناف المصروفة</div><div class="list" id="rql">'+st.lines.map(lineRow).join('')+'</div><button class="btn sm" id="rqa" style="margin-top:6px">+ صنف آخر</button>'+
+   '<div class="foot"><button class="btn pri" id="rqs2">خصم الكميات</button></div>',sh=>{
+   const sync=()=>{st.lines=[...sh.querySelectorAll('[data-lm]')].map((s,i)=>({mid:s.value,qty:int(sh.querySelector('[data-lq="'+i+'"]').value)}));const fd=Object.fromEntries(new FormData(sh.querySelector('#rqfm')));Object.assign(st,fd)};
+   sh.querySelector('#rqa').onclick=()=>{sync();st.lines.push({mid:'',qty:0});st.file=file;raqeebModal(st)};
+   sh.querySelectorAll('[data-lx]').forEach(x=>x.onclick=()=>{sync();st.lines.splice(+x.dataset.lx,1);if(!st.lines.length)st.lines.push({mid:'',qty:0});raqeebModal(st)});
+   file=st.file||null;
+   sh.querySelector('#rqf').onchange=async e=>{const f=e.target.files[0];if(!f)return;sync();st.file=f;st.fname=f.name;const box=sh.querySelector('#rqs');box.textContent='جارٍ قراءة الوصفة…';
+     const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await raqeebRead(f):{lines:[]};
+     ['rxNo','fileNo','patient','doctor'].forEach(k=>{if(r[k]&&!st[k])st[k]=r[k]});if(r.lines.length)st.lines=r.lines;st.read=r.text?1:0;
+     raqeebModal(st);setTimeout(()=>{const b2=document.querySelector('#rqs');if(b2)b2.innerHTML=r.lines.length?'✓ تعرّفت على '+r.lines.length+' صنف — تأكد من الكميات':r.text?'قرأت الوصفة لكن ما لقيت أصناف مراقَبة مطابقة — اختر الصنف والكمية يدوياً':'ما قدرت أقرأ نص الوصفة — أدخل البيانات يدوياً (الوصفة تبقى مرفقة)'},50)};
+   sh.querySelector('#rqs2').onclick=async()=>{sync();const f=sh.querySelector('#rqfm');if(!f.reportValidity())return;
+     const rx=String(st.rxNo||'').trim();const dup=[...S.moves.values()].find(m=>!m.cancelled&&m.reason==='وصفة رقيب'&&String(m.rxNo||'').trim()===rx);if(dup){toast('هذي الوصفة مخصومة من قبل ('+fmtDT(dup.date)+')');return}
+     const ls=st.lines.filter(l=>l.mid&&l.qty>0);if(!ls.length){toast('اختر صنفاً وكمية');return}
+     const lines=[];for(const l of ls){const it=S.items.get(l.mid);const parts=alloc(it,l.qty);if(!parts){toast('الرصيد لا يكفي: '+itemLabel(it)+' (المتاح '+usableOf(it)+')');return}lines.push({mid:it.id,name:itemLabel(it),unit:it.unit,qty:l.qty,parts})}
+     const btn=sh.querySelector('#rqs2');btn.disabled=true;btn.textContent='جارٍ الحفظ…';
+     let attv=null;if(st.file){try{const a=await getAssets();if(a){const r=await a.upload(st.file);attv={fileId:r.id,name:st.file.name,type:st.file.type||''}}}catch(e){}}
+     const id=await recordMove('dispense',lines,{reason:'وصفة رقيب',rxNo:rx,fileNo:String(st.fileNo||'').trim(),patient:String(st.patient||'').trim(),doctor:String(st.doctor||'').trim(),ctl:true,...(attv?{att:attv}:{})});
+     if(id){toast('تم خصم الكميات ✓');ctlModal(lines[0].mid)}else{btn.disabled=false;btn.textContent='خصم الكميات'}}})}
+async function raqeebOpen(moveId){const m=S.moves.get(moveId);if(!m||!m.att)return;try{const b=window.FB_blob?await FB_blob(m.att.fileId):await (await fetch('/_blob/'+encodeURIComponent(m.att.fileId))).blob();
+  const u=URL.createObjectURL(b);openModal('<h3>📎 وصفة رقيب '+esc(m.rxNo||'')+X+'</h3><iframe src="'+u+'" style="width:100%;height:70vh;border:0;border-radius:10px;background:#fff"></iframe>')}catch(e){toast('تعذّر فتح المرفق')}}
 
 /* ---- 6) monthly report for the management: one PDF ---- */
 function monthRepModal(ym){const t=new Date();t.setDate(1);t.setMonth(t.getMonth()-1);ym=ym||(t.getFullYear()+'-'+pad(t.getMonth()+1));const [y,mo]=ym.split('-').map(Number);const a=ym+'-01',b=dayKey(new Date(y,mo,0));
@@ -4223,7 +4268,7 @@ function monthRepModal(ym){const t=new Date();t.setDate(1);t.setMonth(t.getMonth
   row('تسويات الجرد',ms.filter(m=>m.type==='adjust'&&m.reason==='جرد').length);row('الأصناف الناقصة الحين',items().filter(isLow).length);row('أصناف بها تشغيلات منتهية الحين',items().filter(it=>expiredQty(it)>0).length);
   row('تشغيلات تنتهي الشهر القادم',items().reduce((n,it)=>n+batches(it).filter(x=>{const d=daysTo(x.exp);return d>=0&&d<=31}).length,0));
   sec('📈 الأكثر صرفاً في الشهر');Object.entries(cons).sort((x,z)=>z[1]-x[1]).slice(0,10).forEach(([id,q],i)=>{const it=S.items.get(id);row((i+1)+'. '+(it?itemLabel(it):'—'),q+' '+(it&&it.unit||''))});
-  const ctlM=ms.filter(isCtlMove);sec('🔐 الأدوية المراقبة');row('حركات الأدوية المراقبة',ctlM.length);row('منها بدون توقيع شاهد',ctlM.filter(m=>!m.wit).length);
+  const ctlM=ms.filter(isCtlMove);sec('🔐 الأدوية المراقبة');row('وصفات رقيب المصروفة',ctlM.filter(m=>m.reason==='وصفة رقيب').length);row('إجمالي حركات الأدوية المراقبة',ctlM.length);
   let td=0,tw=0;for(let d=new Date(a+'T12:00:00');dayKey(d)<=b;d.setDate(d.getDate()+1)){const k=dayKey(d);if(isWeekend(k))continue;tw++;const rec=S.temps.get(k);if(rec&&SHIFTS.every(([sh])=>tRead(rec,sh)))td++}
   sec('🌡 درجات الحرارة');row('أيام العمل اللي سُجّلت فيها القراءتين',td+' من '+tw);
   sec('🏖 الإجازات');hrStaff().forEach(u=>{let n=0;[...S.leaves.values()].filter(l=>l.user===u&&l.from&&l.to).forEach(l=>{const f=l.from>a?l.from:a,e=l.to<b?l.to:b;if(f<=e)n+=calDays(f,e)});if(n)row('  '+accName(u),n+' يوم')});
