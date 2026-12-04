@@ -6,6 +6,14 @@
 <meta property="og:title" content="صيدلية مجمع العيادات الطبية">
 <meta property="og:description" content="نظام إدارة الصيدلية — دخول الموظفين">
 <meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الصيدلية">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>صيدلية مجمع العيادات الطبية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -305,6 +313,10 @@ function showImport(again){gate('<p><b>'+(again?'إعادة الاستيراد':
       setTimeout(()=>again?location.reload():finish(),1500)}
     catch(x){out.textContent='تعذّر الاستيراد: '+(x&&x.message||'')}}}
 window.FB_reimport=()=>showImport(true);
+/* installable on phones (Add to Home Screen) */
+let INSTP=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTP=e});
+window.FB_install=async()=>{if(INSTP){INSTP.prompt();try{await INSTP.userChoice}catch(e){}INSTP=null;return true}return false};
+try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 function boot(){auth.onAuthStateChanged(user=>{if(claimed){if(!user)location.reload();return}if(!user)showLogin();else if(!user.emailVerified)showVerify(user);else claim(user)})}
 if(document.body)boot();else document.addEventListener('DOMContentLoaded',boot);
 })();
@@ -4545,7 +4557,7 @@ function userModal(id){
 function myAccountModal(){
   const a=CUR();if(!a)return;const mail=(FB_auth.currentUser&&FB_auth.currentUser.email)||a.email||'';
   openModal('<h3>حسابي'+X+'</h3><p style="margin:0"><b>'+esc(a.displayName||a.username)+'</b> <span class="muted small" dir="ltr">'+esc(mail)+'</span></p><p class="muted small">'+esc(a.role==='admin'?'مدير':(a.title||'موظف'))+'</p><div>'+permBadges(a)+'</div>'+
-   '<div class="foot"><button class="btn" id="cp">🔑 تغيير كلمة المرور</button><button class="btn danger" id="lo">تسجيل الخروج</button></div>',sh=>{sh.querySelector('#lo').onclick=()=>logout('تم تسجيل الخروج');sh.querySelector('#cp').onclick=()=>fbReset(mail)});
+   '<div class="foot"><button class="btn pri" id="ins">📲 تثبيت كتطبيق على الجهاز</button></div><div class="foot"><button class="btn" id="cp">🔑 تغيير كلمة المرور</button><button class="btn danger" id="lo">تسجيل الخروج</button></div>',sh=>{sh.querySelector('#ins').onclick=()=>fbInstall();sh.querySelector('#lo').onclick=()=>logout('تم تسجيل الخروج');sh.querySelector('#cp').onclick=()=>fbReset(mail)});
 }
 
 /* owner: run the move again from a full backup file (if it stopped half-way) */
@@ -4559,6 +4571,15 @@ const _setSettings0=setSettings;setSettings=function(v){_setSettings0(v);try{FB_
 /* the owner's own sign-in: the account carries the owner email, and any older email linked to it is closed */
 (function fbOwnerSync(){if(!FBME||!FBME.admin||!FBME.email){setTimeout(fbOwnerSync,2000);return}const a=S.accounts.get(FBME.u);if(!a){setTimeout(fbOwnerSync,2000);return}
   (async()=>{try{if(a.email!==FBME.email)await upd('accounts',FBME.u,{email:FBME.email});await fbRevoke(FBME.u,FBME.email)}catch(e){}})()})();
+
+/* install as an app: Android/Chrome/Edge get the system prompt; iPhone/iPad get the two steps */
+async function fbInstall(){if(window.matchMedia&&matchMedia('(display-mode: standalone)').matches){toast('البرنامج مثبّت ومفتوح كتطبيق ✓');return}
+  if(await FB_install())return;
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  openModal('<h3>📲 تثبيت البرنامج كتطبيق'+X+'</h3>'+(ios?
+    '<ol style="line-height:2;padding-inline-start:20px;margin:0"><li>افتح الرابط في <b>سفاري</b>.</li><li>اضغط زر المشاركة <b>⬆︎</b> (أسفل الشاشة في الجوال، وأعلاها في الآيباد).</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b> ثم <b>إضافة</b>.</li></ol>':
+    '<ol style="line-height:2;padding-inline-start:20px;margin:0"><li>افتح الرابط في <b>Chrome</b> أو <b>Edge</b>.</li><li>اضغط أيقونة التثبيت ⊕ في شريط العنوان، أو من القائمة ⋮ اختر <b>«تثبيت التطبيق»</b> / <b>«إضافة إلى الشاشة الرئيسية»</b>.</li></ol>')+
+    '<p class="small muted">بعدها تطلع أيقونة «الصيدلية» على الشاشة، ويفتح البرنامج بملء الشاشة. التحديثات توصل تلقائياً.</p>')}
 
 </script>
 </body>
