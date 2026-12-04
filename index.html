@@ -4536,10 +4536,11 @@ async function buildImages(rep,sc){
 async function saveImages(rep,base,btn){
   const old=btn?btn.innerHTML:'';if(btn){btn.disabled=true;btn.textContent='جارٍ تجهيز الصورة…'}
   try{const blobs=await buildImages(rep,4);const files=blobs.map((b,i)=>new File([b],base+(blobs.length>1?' - '+(i+1):'')+'.png',{type:'image/png'}));
-    /* share straight to WhatsApp where the device allows it, otherwise save the images */
-    let shared=false;try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:base});shared=true}}catch(e){if(e&&e.name==='AbortError')shared=true}
+    /* phones and tablets: the share sheet (save to Photos / WhatsApp); computers: straight to the downloads folder */
+    const touch=window.matchMedia&&matchMedia('(pointer:coarse)').matches&&/iPhone|iPad|iPod|Android/i.test(navigator.userAgent+(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)?'iPad':''));
+    let shared=false;try{if(touch&&navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:base});shared=true}}catch(e){if(e&&e.name==='AbortError')shared=true}
     if(!shared){if(!dlP)dlP=(window.claude&&claude.use?claude.use('downloads'):Promise.resolve(null)).catch(()=>null);const dl=await dlP;
-      for(const f of files){if(dl)await dl.save({filename:f.name,data:f});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()}}
+      for(const f of files){if(dl)await dl.save({filename:f.name,data:f});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()}/* a short pause so the browser takes each file */if(files.length>1)await new Promise(r=>setTimeout(r,450))}
       toast(files.length>1?'تم حفظ '+files.length+' صور':'تم حفظ الصورة')}}
   catch(e){if(!(e&&e.code==='declined'))toast('تعذّر تجهيز الصورة')}finally{if(btn){btn.disabled=false;btn.innerHTML=old}}
 }
