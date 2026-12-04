@@ -195,7 +195,7 @@ body.dragging{-webkit-user-select:none;user-select:none;touch-action:none}
 <script>
 /* ===== Firebase bridge: gives the program the same database/files/downloads interface it had inside Claude ===== */
 window.FBCFG={apiKey:"AIzaSyCkbo-N3W_BijujKYEi_cZ9Tj61L9QlOGI",authDomain:"phamcykfu.firebaseapp.com",projectId:"phamcykfu",storageBucket:"phamcykfu.firebasestorage.app",messagingSenderId:"1059865810110",appId:"1:1059865810110:web:a912e168e8a1cce52dbaef"};
-window.FB_OWNER={email:"salem-rq@hotmail.com",u:"sabuardhyn"};
+window.FB_OWNER={email:"sabuardhyn@kfu.edu.sa",u:"sabuardhyn"};
 (function(){
 firebase.initializeApp(FBCFG);
 const auth=firebase.auth(),fs=firebase.firestore();
@@ -4493,6 +4493,8 @@ function logout(msg){SESSION=null;REMEMBERED=false;try{ssSet('ph_session',null)}
 /* "remember me" (chosen on the sign-in screen) keeps the session; otherwise the usual inactivity sign-out applies */
 const FB_REM=localStorage.getItem('fb_rem')!=='0';
 function bumpIdle(){clearTimeout(idleTimer);if(SESSION&&!FB_REM)idleTimer=setTimeout(()=>logout('تم تسجيل الخروج لعدم النشاط'),IDLE_MIN*60000)}
+/* sign-ins linked to an account by an email it no longer has (or a deleted account) stop working */
+async function fbRevoke(u,keep){try{const q=await FB_fs.collection('uids').where('u','==',u).get();for(const d of q.docs){if(!keep||d.data().email!==keep)await d.ref.delete()}}catch(e){}}
 async function fbInvite(u,mail,old){if(old&&old!==mail){try{await FB_fs.doc('invites/'+old).delete()}catch(e){}}if(mail)await FB_fs.doc('invites/'+mail).set({u,at:new Date().toISOString()})}
 async function fbReset(mail){try{await FB_auth.sendPasswordResetEmail(mail);toast('أُرسل رابط تعيين كلمة المرور إلى '+mail)}catch(e){toast('تعذّر الإرسال: '+(e.code||e.message))}}
 function userModal(id){
@@ -4522,9 +4524,9 @@ function userModal(id){
       const perms={};sh.querySelectorAll('[data-perm]').forEach(c=>perms[c.dataset.perm]=c.checked);
       const o={...(a?clean(a):{createdAt:new Date().toISOString()}),username:u,displayName:d.dn.trim(),title:d.title.trim(),role:d.role==='admin'?'admin':'staff',perms,active,email:mail};delete o.hash;delete o.salt;
       sh.querySelector('#us').disabled=true;
-      if(await safe(async()=>{await put('accounts',u,o);await fbInvite(u,mail,a&&a.email)})){closeModal();toast('تم الحفظ — أرسل للموظف رابط البرنامج ليختار «أول دخول» بإيميله')}else sh.querySelector('#us').disabled=false};
+      if(await safe(async()=>{await put('accounts',u,o);await fbInvite(u,mail,a&&a.email);if(a&&a.email&&a.email!==mail)await fbRevoke(u,mail)})){closeModal();toast('تم الحفظ — أرسل للموظف رابط البرنامج ليختار «أول دخول» بإيميله')}else sh.querySelector('#us').disabled=false};
     f.onsubmit=save;sh.querySelector('#us').onclick=save;
-    const dd=sh.querySelector('#ud');if(dd)dd.onclick=()=>{if(a.role==='admin'&&admins.length<=1){toast('لا يمكن حذف آخر مدير');return}askConfirm('حذف المستخدم '+(a.displayName||a.username)+'؟ تبقى سنداته في السجل.','حذف',()=>safe(async()=>{await del('accounts',a.username);if(a.email)try{await FB_fs.doc('invites/'+a.email).delete()}catch(e){}}))};
+    const dd=sh.querySelector('#ud');if(dd)dd.onclick=()=>{if(a.role==='admin'&&admins.length<=1){toast('لا يمكن حذف آخر مدير');return}askConfirm('حذف المستخدم '+(a.displayName||a.username)+'؟ تبقى سنداته في السجل.','حذف',()=>safe(async()=>{await del('accounts',a.username);if(a.email)try{await FB_fs.doc('invites/'+a.email).delete()}catch(e){}await fbRevoke(a.username,null);}))};
   });
 }
 function myAccountModal(){
@@ -4540,6 +4542,10 @@ settingsModal=function(){_settingsModal0();if(!FBME.admin)return;const sh=docume
 /* keep the logos and name on this device for the sign-in page */
 const _setLogos0=setLogos;setLogos=function(v){_setLogos0(v);try{FB_cacheHead({org:LOGO.org,pharmacy:LOGO.pharmacy})}catch(e){}};
 const _setSettings0=setSettings;setSettings=function(v){_setSettings0(v);try{FB_cacheHead(null,S.settings.loginName||S.settings.name)}catch(e){}};
+
+/* the owner's own sign-in: the account carries the owner email, and any older email linked to it is closed */
+(function fbOwnerSync(){if(!FBME||!FBME.admin||!FBME.email){setTimeout(fbOwnerSync,2000);return}const a=S.accounts.get(FBME.u);if(!a){setTimeout(fbOwnerSync,2000);return}
+  (async()=>{try{if(a.email!==FBME.email)await upd('accounts',FBME.u,{email:FBME.email});await fbRevoke(FBME.u,FBME.email)}catch(e){}})()})();
 
 </script>
 </body>

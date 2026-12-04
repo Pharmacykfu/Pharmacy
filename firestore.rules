@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null && request.auth.token.email_verified == true; }
-    function owner() { return signed() && request.auth.token.email == 'salem-rq@hotmail.com'; }
+    function owner() { return signed() && request.auth.token.email == 'sabuardhyn@kfu.edu.sa'; }
     function uidPath() { return /databases/$(database)/documents/uids/$(request.auth.uid); }
     function myU() { return get(uidPath()).data.u; }
     function acc() { return get(/databases/$(database)/documents/accounts/$(myU())).data; }
