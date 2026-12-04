@@ -983,7 +983,7 @@ async function init(){
   const pending=new Set(COLS.filter(c=>c!=='lvfiles'&&c!=='visits'));
   const timer=setTimeout(()=>{if(pending.size){mode='offline';setStatus()}},10000);
   COLS.filter(c=>c!=='lvfiles'&&c!=='visits').forEach(c=>db.collection(c).onSnapshot(snap=>{
-    S[c]=new Map(snap.docs.map(x=>[x.id,{...x.data(),id:x.id}]));loadedCols.add(c);if(c==='accounts')checkSession();
+    S[c]=new Map(snap.docs.map(x=>[x.id,{...x.data(),id:x.id}]));loadedCols.add(c);if(c==='accounts'){checkSession();renderNav()}
     if(!snap.metadata.fromCache){pending.delete(c);if(!pending.size){clearTimeout(timer);if(mode==='offline'){mode='cloud';setStatus()}}}
     loadedOnce=true;schedRender();
   },()=>{pending.delete(c);clearTimeout(timer);toast('تعذّر تحميل البيانات')}));
