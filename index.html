@@ -1075,7 +1075,7 @@ async function applyParts(mid,parts,sign=1){
 }
 function moveNo(type){const d=new Date();return (MT[type]?MT[type].p:'MV')+'-'+dayKey(d).replace(/-/g,'').slice(2)+'-'+String(Math.floor(Math.random()*9000)+1000)}
 async function recordMove(type,lines,extra){
-  const move={type,date:new Date().toISOString(),no:moveNo(type),items:lines.map(l=>({mid:l.mid,name:l.name,unit:l.unit||'',qty:l.qty,parts:l.parts})),by:CUR()?accName(SESSION):'',byId:SESSION||'',...extra};
+  const move={type,date:new Date().toISOString(),no:moveNo(type),...(lines.some(l=>{const it=S.items.get(l.mid);return it&&it.controlled})?{ctl:true}:{}),items:lines.map(l=>({mid:l.mid,name:l.name,unit:l.unit||'',qty:l.qty,parts:l.parts})),by:CUR()?accName(SESSION):'',byId:SESSION||'',...extra};
   const id=uid();
   if(!await safe(()=>put('moves',id,move)))return null;
   for(const l of lines)await applyParts(l.mid,l.parts,1);
@@ -3357,6 +3357,8 @@ function vToday(){
   const sd=slowData(90);const risk=[...sd.dead,...sd.slow].filter(slowRisk).length;if(risk)sg.push(['📦',risk+' صنف قد ينتهي قبل صرفه — بلّغ الأطباء بتوفره أو أرجعه للمستودع مبكراً','repSlow','']);
   const low=its.filter(isLow).length;if(low&&P('reports'))sg.push(['🛒',low+' صنف تحت الحد الأدنى — جهّز طلب الاحتياج من المستودع','repNeed','']);
   const soon30=its.filter(it=>batches(it).some(b=>{const x=daysTo(b.exp);return x>=0&&x<=30})).length;if(soon30)sg.push(['⏳',soon30+' صنف ينتهي خلال 30 يوماً — قدّمه في الصرف (FEFO)','goInv','soon']);
+  {const cw=ctlForMe().length;if(cw)sg.unshift(['✍',cw+' حركة لأدوية مراقبة تنتظر توقيعك كشاهد','ctlReg',''])}
+  if(isMgr()&&mode!=='local'){const bk=S.hrcfg.get('backup');const age=bk&&bk.at?Math.floor((Date.now()-new Date(bk.at))/864e5):null;if(age===null||age>=7)sg.push(['💾',age===null?'لم تُنزّل نسخة احتياطية كاملة بعد — نزّلها من الإعدادات':'آخر نسخة احتياطية قبل '+age+' يوم — نزّل نسخة جديدة','settings',''])}
   if(isMgr()&&pwReqs().length)sg.unshift(['🔑',pwReqs().length+' طلب إعادة تعيين كلمة مرور من: '+pwReqs().map(r=>shortName(r.u)).join('، '),'tab','users']);
   const ne=frmNewErr();if(ne)sg.push(['⚠',ne+' بلاغ خطأ دوائي جديد بانتظار المراجعة','frmGo','err']);
   const pendDI=[...S.forms.values()].filter(f=>f.kind==='di'&&!String(f.answer||'').trim()).length;if(pendDI)sg.push(['💬',pendDI+' استفسار دوائي ما زال قيد المتابعة','frmGo','di']);
@@ -3479,7 +3481,7 @@ function remTick(){if(!SESSION||!S.rem)return;const now=new Date(),k=dayKey(now)
     const [ok,cl]=b.querySelectorAll('button');ok.onclick=()=>{remDone(r.id+'|'+k);b.remove()};cl.onclick=()=>b.remove();document.body.appendChild(b);
     try{if(window.Notification&&Notification.permission==='granted')new Notification('🔔 '+r.title,{body:r.note||r.time||''})}catch(e){}})}
 /* reminders and official-holidays cards removed from the home screen at the user's request (code kept) */
-function dashInsights(){const its=items();const cards=[];let CK='';const push0=cards.push.bind(cards);cards.push=h=>push0([CK,h]);if(P('hr')){CK='busy';cards.push(busyCard())}
+function dashInsights(){const its=items();const cards=[];let CK='';const push0=cards.push.bind(cards);cards.push=h=>push0([CK,h]);if(P('hr')){CK='busy';cards.push(busyCard())}if(P('reports')){CK='need';cards.push(needCard())}if(P('items')||P('stockOut')){CK='cyc';cards.push(cycCard())}
   /* most dispensed this week */
   {const [a,b]=topRange('week'),arr=topDispensed(a,b),top=arr.slice(0,5),max=Math.max(1,...top.map(x=>x.q));
    CK='top';cards.push('<div class="card"><div class="alert-h"><span data-act="topDisp" data-id="week" style="cursor:pointer">📈 الأكثر صرفاً هذا الأسبوع <span class="badge brand">'+arr.length+'</span> <span style="color:var(--brand)">‹</span></span></div><div class="list">'+
@@ -3500,7 +3502,7 @@ function dashInsights(){const its=items();const cards=[];let CK='';const push0=c
   CK='pm';cards.push(pmMyCard());
   return cards}
 /* ================= home screen: every card can be moved (long-press then drag) or hidden, per user ================= */
-const DASH_NM={stats:'الأرقام الرئيسية',today:'اليوم',busy:'أيام الضغط',rem:'تذكيراتي',hol:'الإجازات الرسمية',top:'الأكثر صرفاً',rxp:'إنتاجية الصيادلة',expm:'تنتهي هذا الشهر',pm:'استئذاناتي',tasks:'المهام المسندة',sg:'اقتراحات',expired:'تشغيلات منتهية',soon:'قريبة الانتهاء',low:'نواقص',dead:'أصناف راكدة',slow:'أصناف بطيئة الحركة',recent:'آخر الحركات'};
+const DASH_NM={need:'طلب الاحتياج',cyc:'جرد هذا الأسبوع',stats:'الأرقام الرئيسية',today:'اليوم',busy:'أيام الضغط',rem:'تذكيراتي',hol:'الإجازات الرسمية',top:'الأكثر صرفاً',rxp:'إنتاجية الصيادلة',expm:'تنتهي هذا الشهر',pm:'استئذاناتي',tasks:'المهام المسندة',sg:'اقتراحات',expired:'تشغيلات منتهية',soon:'قريبة الانتهاء',low:'نواقص',dead:'أصناف راكدة',slow:'أصناف بطيئة الحركة',recent:'آخر الحركات'};
 const DASH_WIDE=new Set(['stats','today','tasks','recent']);
 const dashLayKey=()=>'lay_'+SESSION;
 function dashLay(){const d=S.rem.get(dashLayKey());if(d&&Array.isArray(d.order))return d;try{const l=JSON.parse(localStorage.getItem('ph_lay_'+SESSION)||'null');if(l&&Array.isArray(l.order))return l}catch(e){}return {order:[],hidden:[]}}
@@ -3669,7 +3671,11 @@ function vRep(){
    '<div class="grid stats" style="margin-top:10px">'+stat('عمليات الاستلام',rcv.length)+stat('الوحدات المستلمة',rcvUnits)+stat('الوحدات المستهلكة',Object.values(cons).reduce((a,b)=>a+b,0))+stat('إتلاف وإرجاع',outs.length)+'</div>'+
    '<div class="sec"><div class="card" data-act="kpi" style="cursor:pointer;padding:14px;background:var(--brand-soft);display:flex;align-items:center;gap:12px"><div style="font-size:30px">📊</div><div style="flex:1"><div class="t" style="font-weight:700">مؤشرات الخطة الاستراتيجية</div><div class="small muted">الأخطاء الدوائية · رضا المرضى · الأدوية المنتهية · التدريب · الأبحاث — مقارنة بالأهداف السنوية</div></div><div>‹</div></div></div>'+
    '<div class="sec"><div class="sec-h"><h2>تقارير جاهزة</h2></div><div class="card"><div class="list">'+
-     '<div class="row" data-act="repNeed"><div class="main"><div class="t">طلب احتياج من المستودع</div><div class="s">الأصناف الناقصة مع الكمية المقترحة حسب معدل الاستهلاك</div></div><div class="end">‹</div></div>'+
+     '<div class="row" data-act="monthRep"><div class="main"><div class="t">📑 التقرير الشهري للإدارة</div><div class="s">الوصفات والإنتاجية والمخزون والمراقَبة والحرارة والإجازات — PDF واحد</div></div><div class="end">‹</div></div>'+
+     '<div class="row" data-act="repNeed"><div class="main"><div class="t">🛒 طلب احتياج من المستودع</div><div class="s">حسب معدل الصرف ومدة التوريد — الكمية المطلوبة لكل صنف</div></div><div class="end">‹</div></div>'+
+     (isMgr()?'<div class="row" data-act="needCfg"><div class="main"><div class="t">⚙ إعدادات طلب الاحتياج</div><div class="s">أسابيع التغطية ('+needCfg().cover+') ومدة التوريد ('+needCfg().lead+' يوم)</div></div><div class="end">‹</div></div>':'')+
+     '<div class="row" data-act="repShortDocs"><div class="main"><div class="t">👨‍⚕️ النواقص وبدائلها للأطباء</div><div class="s">قائمة تُرسل للعيادات: الناقص الحين وما يُصرف بدله</div></div><div class="end">‹</div></div>'+
+     '<div class="row" data-act="ctlReg"><div class="main"><div class="t">🔐 سجل الأدوية المراقبة</div><div class="s">كل حركة بتوقيع صيدلي ثاني كشاهد، مع الرصيد المتتابع</div></div><div class="end">‹</div></div>'+
      '<div class="row" data-act="repSlow"><div class="main"><div class="t">📦 الأصناف الراكدة وبطيئة الحركة</div><div class="s">أصناف لم تُصرف منذ فترة، ورصيد يزيد عن الحاجة، وما قد ينتهي قبل صرفه</div></div><div class="end">‹</div></div>'+
      '<div class="row" data-act="repExpiry"><div class="main"><div class="t">تقرير الصلاحية</div><div class="s">التشغيلات المنتهية والقريبة من الانتهاء</div></div><div class="end">‹</div></div>'+
      '<div class="row" data-act="repStock"><div class="main"><div class="t">كشف الجرد الحالي</div><div class="s">جميع الأصناف بأرصدتها وتشغيلاتها</div></div><div class="end">‹</div></div>'+
@@ -3903,9 +3909,9 @@ function adjustModal(mid){
    '<div class="field" style="margin-top:12px"><label>ملاحظات</label><input class="input" name="note" placeholder="مثال: جرد شهري"></div></form><div class="foot"><button class="btn pri" id="as" '+(bs.length?'':'disabled')+'>حفظ التسوية</button></div>',
   sh=>{sh.querySelector('#as').onclick=async()=>{const d=Object.fromEntries(new FormData(sh.querySelector('#af')));
     const parts=bs.map((b,i)=>({b:b.b,exp:b.exp,q:int(d['a'+i])-b.q})).filter(p=>p.q!==0);
-    if(!parts.length){toast('لا توجد فروقات');closeModal();return}
+    if(!parts.length){await cycMark(mid,false);toast('تم تسجيل الجرد ✓ بدون فروقات');closeModal();return}
     const id=await recordMove('adjust',[{mid,name:itemLabel(it),unit:it.unit,qty:parts.reduce((a,p)=>a+p.q,0),parts}],{reason:'جرد',note:String(d.note||'').trim()});
-    if(id){closeModal();toast('تم حفظ التسوية')}}});
+    if(id){await cycMark(mid,true);closeModal();toast('تم حفظ التسوية')}}});
 }
 
 function moveText(m){
@@ -4136,14 +4142,97 @@ function reportModal(build){
        sh.querySelector('#rpc').onclick=()=>copyText([rep.title,S.settings.name+' — '+fmtDate(todayKey()),'',...rep.rows.map((r,i)=>(i+1)+'. '+r.join(' — '))].join('\n'));
        sh.querySelector('#rpdf').onclick=e=>downloadPdf(rep,e.currentTarget)});
 }
-function repNeed(){
-  const cons=consumption('90');
-  /* one line per active ingredient: trade names of the same generic share stock and consumption */
-  const grp=new Map();items().forEach(it=>{const k=grpKey(it);const g=grp.get(k)||{its:[],av:0,mo:0,min:0};g.its.push(it);g.av+=usableOf(it);g.mo+=(cons[it.id]||0)/3;if(!it.hidden)g.min=Math.max(g.min,int(it.minQty));grp.set(k,g)});
-  const list=[...grp.values()].filter(g=>g.its.some(x=>!x.hidden)).map(g=>{const vis=g.its.filter(x=>!x.hidden);const it=vis.slice().sort((a,b)=>usableOf(b)-usableOf(a)||(cons[b.id]||0)-(cons[a.id]||0))[0];const target=Math.max(g.min*2,Math.ceil(g.mo*2));return {it:{...it,minQty:g.min},av:g.av,mo:g.mo,sug:Math.max(0,target-g.av)}}).filter(x=>x.av<=Math.max(int(x.it.minQty),x.mo)&&x.sug>0).sort((a,b)=>a.av-b.av);
-  reportModal(mode=>{const nc=nameCols(mode,.5);return {title:'طلب احتياج من المستودع',sub:'حسب استهلاك آخر 90 يوماً',head:[...nc.head,'المتاح','الاستهلاك الشهري','الكمية المطلوبة'],widths:[...nc.w,.15,.15,.2],
-    rows:list.map(x=>[...nc.vals(x.it),String(x.av),String(Math.round(x.mo)),x.sug+' '+(x.it.unit||'')]),sign:['الصيدلي المسؤول','مدير الصيدلية','اعتماد المستودع']}});
+/* order from the medical store: weekly use (last 90 days) × (weeks to cover + supply time), never below twice the minimum */
+const needCfg=()=>({cover:8,lead:14,...(S.hrcfg.get('needcfg')||{})});
+function needCalc(){const cons=consumption('90'),c=needCfg();
+  const grp=new Map();items().forEach(it=>{const k=grpKey(it);const g=grp.get(k)||{its:[],av:0,wk:0,min:0};g.its.push(it);g.av+=usableOf(it);g.wk+=(cons[it.id]||0)/(90/7);if(!it.hidden)g.min=Math.max(g.min,int(it.minQty));grp.set(k,g)});
+  return [...grp.values()].filter(g=>g.its.some(x=>!x.hidden)).map(g=>{const vis=g.its.filter(x=>!x.hidden);const it=vis.slice().sort((a,b)=>usableOf(b)-usableOf(a)||(cons[b.id]||0)-(cons[a.id]||0))[0];
+    const rop=Math.ceil(g.wk*c.lead/7)+g.min,target=Math.max(g.min*2,Math.ceil(g.wk*(c.cover+c.lead/7)));
+    return {it:{...it,minQty:g.min},av:g.av,wk:g.wk,mo:g.wk*52/12,weeks:g.wk>0?g.av/g.wk:Infinity,rop,sug:Math.max(0,target-g.av)}})
+   .filter(x=>x.av<=x.rop&&x.sug>0).sort((a,b)=>a.weeks-b.weeks||a.av-b.av)}
+function repNeed(){const list=needCalc(),c=needCfg();
+  reportModal(mode=>{const nc=nameCols(mode,.44);return {title:'طلب احتياج من المستودع',sub:'حسب صرف آخر 90 يوماً · يغطي '+c.cover+' أسابيع + مدة التوريد '+c.lead+' يوماً',head:[...nc.head,'المتاح','يكفي','الصرف الشهري','الكمية المطلوبة'],widths:[...nc.w,.11,.11,.14,.2],
+    rows:list.map(x=>[...nc.vals(x.it),String(x.av),x.weeks===Infinity?'—':x.weeks<1?'أقل من أسبوع':Math.floor(x.weeks)+' أسبوع',String(Math.round(x.mo)),x.sug+' '+(x.it.unit||'')]),sign:['الصيدلي المسؤول','مدير الصيدلية','اعتماد المستودع']}});
 }
+function needCfgModal(){const c=needCfg();
+  openModal('<h3>⚙ إعدادات طلب الاحتياج'+X+'</h3><form id="ncf" class="form">'+fld('عدد الأسابيع اللي يغطيها الطلب','cover',c.cover,'type="number" min="1" max="26" inputmode="numeric"')+fld('مدة التوريد من المستودع (يوم)','lead',c.lead,'type="number" min="0" max="90" inputmode="numeric"')+
+   '</form><p class="small muted">الصنف يدخل الطلب إذا كان رصيده (مع بدائله) لا يكفي مدة التوريد + الحد الأدنى. والكمية المطلوبة = صرف الأسبوع × (أسابيع التغطية + مدة التوريد).</p><div class="foot"><button class="btn pri" id="ncs">حفظ</button></div>',sh=>{
+   sh.querySelector('#ncs').onclick=async()=>{const d=Object.fromEntries(new FormData(sh.querySelector('#ncf')));const o={cover:Math.min(26,Math.max(1,int(d.cover)||8)),lead:Math.min(90,Math.max(0,int(d.lead)))};if(await safe(()=>put('hrcfg','needcfg',o))){toast('تم الحفظ');closeModal()}}})}
+function needCard(){const list=needCalc(),top=list.slice(0,5);
+  return '<div class="card"><div class="alert-h"><span data-act="repNeed" style="cursor:pointer">🛒 طلب الاحتياج <span class="badge warn">'+list.length+'</span> <span style="color:var(--brand)">‹</span></span>'+(list.length?'<button class="btn sm pri" data-act="repNeed">PDF</button>':'')+'</div><div class="small muted" style="padding:0 2px 4px">أصناف رصيدها لا يكفي مدة التوريد — الكمية محسوبة من معدل الصرف</div><div class="list">'+
+   (top.length?top.map(x=>'<div class="row" data-act="viewItem" data-id="'+esc(x.it.id)+'"><div class="main"><div class="t" dir="auto" style="text-align:start;font-weight:500">'+esc(itemLabel(x.it))+'</div><div class="s">المتاح '+x.av+' · '+(x.weeks===Infinity?'':x.weeks<1?'يكفي أقل من أسبوع':'يكفي '+Math.floor(x.weeks)+' أسبوع')+'</div></div><div class="end"><b>'+x.sug+'</b><div class="s">'+esc(x.it.unit||'')+'</div></div></div>').join(''):'<div class="empty">لا يوجد صنف يحتاج طلب الحين ✓</div>')+
+   (list.length>5?'<div class="row" data-act="repNeed"><div class="main s" style="color:var(--brand)">عرض الكل ('+list.length+')</div></div>':'')+'</div></div>'}
+
+/* ---- 2) weekly cycle count: a few items each week instead of one big count ---- */
+const CYC_N=10;let CYC_SAVED='';
+const cycDoc=()=>({last:{},diff:{},wk:'',list:[],...(S.hrcfg.get('cyc')||{})});
+function cycPick(){const d=cycDoc(),t=todayKey(),cons=consumption('90');
+  const c=items().filter(it=>!it.hidden&&qtyOf(it)>0).map(it=>{const l=d.last[it.id];const age=l?calDays(l,t):999;
+    const sc=Math.min(age,180)+(d.diff[it.id]?120:0)+(it.controlled?80:0)+Math.min(60,(cons[it.id]||0)/10);return {id:it.id,sc}});
+  return c.sort((a,b)=>b.sc-a.sc).slice(0,CYC_N).map(x=>x.id)}
+function cycWeek(){const wk=weekStart(new Date()),d=cycDoc();
+  if(d.wk!==wk||!d.list.length){const list=cycPick();/* saved once per week (by whoever opens it first), so everyone sees the same list */if(list.length&&(P('items')||P('stockOut'))&&CYC_SAVED!==wk){CYC_SAVED=wk;put('hrcfg','cyc',{...d,wk,list}).catch(()=>{CYC_SAVED=''})}return {wk,list,d}}
+  return {wk,list:d.list.filter(id=>S.items.has(id)),d}}
+async function cycMark(mid,had){const d=cycDoc();const last={...d.last,[mid]:todayKey()},diff={...d.diff};if(had)diff[mid]=todayKey();else delete diff[mid];await safe(()=>put('hrcfg','cyc',{...d,last,diff}))}
+function cycCard(){const {wk,list,d}=cycWeek();const done=list.filter(id=>(d.last[id]||'')>=wk).length;
+  return '<div class="card"><div class="alert-h"><span>🧮 جرد هذا الأسبوع <span class="badge '+(done===list.length?'ok':'brand')+'">'+done+'/'+list.length+'</span></span>'+(list.length?'<button class="btn sm" data-act="cycPdf">PDF</button>':'')+'</div><div class="small muted" style="padding:0 2px 4px">'+CYC_N+' أصناف كل أسبوع — الأقدم جرداً والمراقَبة واللي فيها فروقات أولاً. اضغط الصنف وأدخل الكمية الفعلية.</div><div class="list">'+
+   list.map(id=>{const it=S.items.get(id);if(!it)return '';const ok=(d.last[id]||'')>=wk;return '<div class="row" data-act="cycCount" data-id="'+esc(id)+'" style="'+(ok?'opacity:.55':'')+'"><div class="main"><div class="t" dir="auto" style="text-align:start;font-weight:500">'+(ok?'✅ ':'⬜ ')+esc(itemLabel(it))+'</div><div class="s">الرف '+esc(it.shelf||'—')+' · بالنظام '+qtyOf(it)+' '+esc(it.unit||'')+(d.diff[id]?' · <span style="color:var(--danger)">فرق في آخر جرد</span>':'')+(d.last[id]?' · آخر جرد '+fmtDate(d.last[id]):' · لم يُجرد')+'</div></div><div class="end">‹</div></div>'}).join('')+'</div></div>'}
+function cycPdf(btn){const {list}=cycWeek();const its=list.map(id=>S.items.get(id)).filter(Boolean);
+  downloadPdf({title:'جرد الأسبوع',sub:'أسبوع '+fmtDate(weekStart(new Date())),head:['#','الصنف','الرف','التشغيلات (الكمية)','بالنظام','الفعلي'],widths:[.05,.35,.08,.28,.12,.12],
+   rows:its.map((it,i)=>[String(i+1),itemLabel(it),it.shelf||'—',batches(it).map(b=>(b.b||'—')+' ('+b.q+')').join('، ')||'—',qtyOf(it)+' '+(it.unit||''),'']),sign:['القائم بالجرد','الصيدلي المسؤول','مدير الصيدلية']},btn)}
+
+/* ---- 3) for the clinics: what is short now and what can be prescribed instead ---- */
+function repShortDocs(){const its=items().filter(it=>!it.hidden&&(usableOf(it)===0||isLow(it)));
+  const seen=new Set(),rows=[];its.sort((a,b)=>genLabel(a).localeCompare(genLabel(b))).forEach(it=>{const k=grpKey(it);if(seen.has(k))return;seen.add(k);const g=genGroups().get(k);const grpAv=g?g.q:usableOf(it);
+    const alts=g?g.its.filter(x=>x.id!==it.id&&usableOf(x)>0&&!x.hidden):[];rows.push({it,st:grpAv===0?'غير متوفر':'كمية محدودة',alts})});
+  reportModal(mode=>{const nc=nameCols(mode,.45);return {title:'الأدوية الناقصة وبدائلها المتوفرة',sub:'للأطباء — كما في '+fmtDate(todayKey()),head:[...nc.head,'الحالة','البديل المتوفر'],widths:[...nc.w,.15,.4],
+    rows:rows.map(r=>[...nc.vals(r.it),r.st,r.alts.length?r.alts.map(x=>itemLabel(x)).join('، '):'لا يوجد بديل حالياً']),sign:['مدير الصيدلية']}})}
+
+/* ---- 5) controlled drugs: every movement needs a second pharmacist as witness; register with running balance ---- */
+const isCtlMove=m=>!m.cancelled&&(m.ctl||(Array.isArray(m.items)&&m.items.some(l=>{const it=S.items.get(l.mid);return it&&it.controlled})));
+const ctlPending=()=>[...S.moves.values()].filter(m=>isCtlMove(m)&&!m.wit).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+const ctlForMe=()=>ctlPending().filter(m=>m.byId!==SESSION);
+const lineDelta=l=>Array.isArray(l.parts)&&l.parts.length?l.parts.reduce((a,p)=>a+num(p.q),0):0;
+function ctlRows(mid,a,b){const it=S.items.get(mid);if(!it)return [];
+  const ms=[...S.moves.values()].filter(m=>!m.cancelled&&Array.isArray(m.items)&&m.items.some(l=>l.mid===mid)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
+  let bal=qtyOf(it)-ms.reduce((s,m)=>s+m.items.filter(l=>l.mid===mid).reduce((t,l)=>t+lineDelta(l),0),0);const out=[];
+  for(const m of ms){const d=m.items.filter(l=>l.mid===mid).reduce((t,l)=>t+lineDelta(l),0);bal+=d;const k=dayKey(new Date(m.date));if(k<a||k>b)continue;
+    out.push({m,k,inQ:d>0?d:0,outQ:d<0?-d:0,bal})}return out}
+function ctlModal(mid,ym){const ctl=items().filter(it=>it.controlled).sort((a,b)=>itemLabel(a).localeCompare(itemLabel(b)));ym=ym||todayKey().slice(0,7);const [y,mo]=ym.split('-').map(Number);const a=ym+'-01',b=dayKey(new Date(y,mo,0));
+  const pend=ctlPending();
+  openModal('<h3>🔐 سجل الأدوية المراقبة'+X+'</h3>'+
+   (pend.length?'<div class="card" style="border:2px solid var(--warn)"><div class="alert-h"><span>✍ بانتظار توقيع الشاهد <span class="badge warn">'+pend.length+'</span></span></div><div class="list">'+pend.slice(0,20).map(m=>'<div class="row" style="cursor:default"><div class="main"><div class="t">'+esc((MT[m.type]||{}).l||m.type)+' · '+esc(m.no||'')+'</div><div class="s">'+fmtDT(m.date)+' · '+esc(m.by||'')+' · '+esc(m.items.filter(l=>{const it=S.items.get(l.mid);return it&&it.controlled}).map(l=>l.name+' ('+Math.abs(lineDelta(l)||int(l.qty))+')').join('، '))+'</div></div><div class="end">'+(m.byId!==SESSION?'<button class="btn sm pri" data-wit="'+esc(m.id)+'">✓ أشهد</button>':'<span class="small muted">ينتظر زميل</span>')+'</div></div>').join('')+'</div></div>':'<div class="note small">✓ كل حركات الأدوية المراقبة موقّعة من شاهد</div>')+
+   (ctl.length?'<div class="field" style="margin-top:12px"><label>الصنف</label><select class="input" id="ctli">'+ctl.map(it=>'<option value="'+esc(it.id)+'"'+(it.id===mid?' selected':'')+'>'+esc(itemLabel(it))+'</option>').join('')+'</select></div><div class="field"><label>الشهر</label><input class="input" type="month" id="ctlm" value="'+ym+'"></div>'+
+     (()=>{const id=mid||ctl[0].id;const rows=ctlRows(id,a,b);return '<div style="overflow-x:auto;margin-top:8px"><table class="rc"><thead><tr><th>التاريخ</th><th>الحركة</th><th class="n">وارد</th><th class="n">صادر</th><th class="n">الرصيد</th><th>الصيدلي</th><th>الشاهد</th></tr></thead><tbody>'+
+       (rows.length?rows.map(r=>'<tr><td>'+fmtDate(r.k)+'</td><td>'+esc((MT[r.m.type]||{}).l||r.m.type)+'<div class="small muted">'+esc(r.m.no||'')+(r.m.fileNo?' · ملف '+esc(r.m.fileNo):'')+'</div></td><td class="n">'+(r.inQ||'')+'</td><td class="n">'+(r.outQ||'')+'</td><td class="n"><b>'+r.bal+'</b></td><td>'+esc(r.m.by||'')+'</td><td>'+(r.m.wit?esc(r.m.wit.n):'<span style="color:var(--warn)">—</span>')+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">لا توجد حركات في هذا الشهر</td></tr>')+'</tbody></table></div><div class="foot"><button class="btn pri" id="ctlp">🖨 PDF للشهر</button></div>'})():'<div class="empty">لا توجد أصناف معلّمة «مراقَب». علّم الصنف من تعديل الصنف ← صنف مراقَب.</div>'),
+  sh=>{sh.querySelectorAll('[data-wit]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.wit;if(await safe(()=>upd('moves',id,{wit:{u:SESSION,n:accName(SESSION),at:new Date().toISOString()}}))){toast('تم التوقيع كشاهد ✓');ctlModal(mid,ym)}});
+    const si=sh.querySelector('#ctli'),sm=sh.querySelector('#ctlm');if(si)si.onchange=()=>ctlModal(si.value,sm.value||ym);if(sm)sm.onchange=()=>ctlModal(si.value,sm.value||ym);
+    const pb=sh.querySelector('#ctlp');if(pb)pb.onclick=e=>{const id=si.value,it=S.items.get(id);const rows=ctlRows(id,a,b);
+      downloadPdf({title:'سجل الأدوية المراقبة',sub:itemLabel(it)+' · '+MONTHS_AR[mo-1]+' '+y,head:['التاريخ','الحركة','رقم السند','وارد','صادر','الرصيد','الصيدلي','الشاهد'],widths:[.11,.13,.15,.08,.08,.09,.18,.18],
+        rows:rows.map(r=>[fmtDate(r.k),(MT[r.m.type]||{}).l||r.m.type,(r.m.no||'')+(r.m.fileNo?' / '+r.m.fileNo:''),r.inQ?String(r.inQ):'',r.outQ?String(r.outQ):'',String(r.bal),r.m.by||'',r.m.wit?r.m.wit.n:'—']),sign:['الصيدلي المسؤول','مدير الصيدلية']},e.currentTarget)}})}
+
+/* ---- 6) monthly report for the management: one PDF ---- */
+function monthRepModal(ym){const t=new Date();t.setDate(1);t.setMonth(t.getMonth()-1);ym=ym||(t.getFullYear()+'-'+pad(t.getMonth()+1));const [y,mo]=ym.split('-').map(Number);const a=ym+'-01',b=dayKey(new Date(y,mo,0));
+  const R=[],sec=g=>R.push({group:g}),row=(k,v)=>R.push([k,String(v)]);
+  const {t:rt,days}=rxTotals(a,b);const tot=Object.values(rt).reduce((x,z)=>x+z,0);
+  sec('💊 الوصفات');row('إجمالي الوصفات المصروفة',tot.toLocaleString('en'));row('أيام الدوام المسجّلة',days);row('متوسط الوصفات في اليوم',days?Math.round(tot/days):'—');
+  Object.keys(rt).filter(u=>u!==RXF&&rt[u]>0).sort((x,z)=>rt[z]-rt[x]).forEach(u=>row('  '+accName(u),rt[u].toLocaleString('en')+' ('+Math.round(rt[u]/Math.max(1,tot)*100)+'%)'));
+  const ms=[...S.moves.values()].filter(m=>!m.cancelled&&m.date&&dayKey(new Date(m.date))>=a&&dayKey(new Date(m.date))<=b);
+  const cons={};ms.filter(m=>OUT_TYPES.includes(m.type)||m.reason==='استهلاك من ملف').forEach(m=>(m.items||[]).forEach(l=>{const q=m.type==='adjust'?(l.parts||[]).reduce((x,p)=>x+Math.max(0,-num(p.q)),0):int(l.qty);if(q)cons[l.mid]=(cons[l.mid]||0)+q}));
+  sec('📦 المخزون');row('عمليات الاستلام من المستودع',ms.filter(m=>m.type==='receive').length);row('عمليات الإتلاف',ms.filter(m=>m.type==='damage').length);row('الإرجاع للمستودع',ms.filter(m=>m.type==='returnStore').length);
+  row('تسويات الجرد',ms.filter(m=>m.type==='adjust'&&m.reason==='جرد').length);row('الأصناف الناقصة الحين',items().filter(isLow).length);row('أصناف بها تشغيلات منتهية الحين',items().filter(it=>expiredQty(it)>0).length);
+  row('تشغيلات تنتهي الشهر القادم',items().reduce((n,it)=>n+batches(it).filter(x=>{const d=daysTo(x.exp);return d>=0&&d<=31}).length,0));
+  sec('📈 الأكثر صرفاً في الشهر');Object.entries(cons).sort((x,z)=>z[1]-x[1]).slice(0,10).forEach(([id,q],i)=>{const it=S.items.get(id);row((i+1)+'. '+(it?itemLabel(it):'—'),q+' '+(it&&it.unit||''))});
+  const ctlM=ms.filter(isCtlMove);sec('🔐 الأدوية المراقبة');row('حركات الأدوية المراقبة',ctlM.length);row('منها بدون توقيع شاهد',ctlM.filter(m=>!m.wit).length);
+  let td=0,tw=0;for(let d=new Date(a+'T12:00:00');dayKey(d)<=b;d.setDate(d.getDate()+1)){const k=dayKey(d);if(isWeekend(k))continue;tw++;const rec=S.temps.get(k);if(rec&&SHIFTS.every(([sh])=>tRead(rec,sh)))td++}
+  sec('🌡 درجات الحرارة');row('أيام العمل اللي سُجّلت فيها القراءتين',td+' من '+tw);
+  sec('🏖 الإجازات');hrStaff().forEach(u=>{let n=0;[...S.leaves.values()].filter(l=>l.user===u&&l.from&&l.to).forEach(l=>{const f=l.from>a?l.from:a,e=l.to<b?l.to:b;if(f<=e)n+=calDays(f,e)});if(n)row('  '+accName(u),n+' يوم')});
+  const tk=[...S.tasks.values()].filter(x=>x.status==='done'&&x.doneAt&&x.doneAt.slice(0,10)>=a&&x.doneAt.slice(0,10)<=b).length;sec('📋 المهام');row('المهام المنجزة',tk);
+  const rep={title:'التقرير الشهري للصيدلية',sub:MONTHS_AR[mo-1]+' '+y,head:['البند','القيمة'],widths:[.62,.38],rows:R,sign:['مدير الصيدلية','مدير المجمع']};
+  openModal('<h3>📑 التقرير الشهري للإدارة'+X+'</h3><div class="field"><label>الشهر</label><input class="input" type="month" id="mrm" value="'+ym+'"></div><div class="foot top"><button class="btn pri" id="mrp">🖨 تنزيل PDF</button></div>'+
+   '<table class="rc"><tbody>'+R.map(r=>Array.isArray(r)?'<tr><td>'+esc(r[0])+'</td><td class="n">'+esc(r[1])+'</td></tr>':'<tr><td colspan="2" style="background:var(--brand-soft);font-weight:700">'+esc(r.group)+'</td></tr>').join('')+'</tbody></table>',sh=>{
+   sh.querySelector('#mrm').onchange=e=>e.target.value&&monthRepModal(e.target.value);sh.querySelector('#mrp').onclick=e=>downloadPdf(rep,e.currentTarget)})}
+
 function repExpiry(){
   const rows=[];items().forEach(it=>batches(it).forEach(b=>{const d=daysTo(b.exp);if(d<=S.settings.expiryDays)rows.push({it,b,d})}));rows.sort((a,b)=>a.d-b.d);
   reportModal(mode=>{const nc=nameCols(mode,.44);return {landscape:mode==='both',title:'تقرير الصلاحية',sub:'المنتهي وما ينتهي خلال '+S.settings.expiryDays+' يوماً',head:[...nc.head,'التشغيلة','تاريخ الانتهاء','الحالة','الكمية'],widths:[...nc.w,.16,.16,.12,.12],
@@ -4412,7 +4501,7 @@ async function fullExport(btn){if(mode!=='cloud'){toast('متاح في النس�
     if(!dlP)dlP=(window.claude&&claude.use?claude.use('downloads'):Promise.resolve(null)).catch(()=>null);const dl=await dlP;
     const fn='pharmacy-full-'+todayKey()+'.json';
     if(dl)await dl.save({filename:fn,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove()}
-    toast('تم ✓ '+n+' سجل · '+(blob.size/1048576).toFixed(1)+' ميجا')}
+    toast('تم ✓ '+n+' سجل · '+(blob.size/1048576).toFixed(1)+' ميجا');put('hrcfg','backup',{at:new Date().toISOString(),by:accName(SESSION)}).catch(()=>{})}
   catch(e){toast('تعذّر إكمال النسخة: '+(e&&e.message||''))}finally{btn.disabled=false;btn.textContent=old}}
 function settingsModal(){
   const st=S.settings;
@@ -4491,7 +4580,7 @@ const A={
   settings:()=>settingsModal(),closeModal:()=>closeModal(),
   frmTab:id=>{ST.frmTab=id;render()},paperForm:id=>paperForm(id),thx:()=>thxModal(),pwDismiss:id=>safe(()=>del('pwreq','pr_'+id)),kpi:()=>kpiModal(),vsP:id=>{ST.vsP=id;ST.vsTopD=null;render()},vsTopP:id=>{ST.vsTopP=id;render()},vsTopNav:id=>{const tp=ST.vsTopP||((ST.vsP||'month')==='day'||(ST.vsP||'month')==='week'?'week':(ST.vsP||'month'));const d=new Date((ST.vsTopD||ST.vsD||todayKey())+'T00:00:00');const n=+id;
     if(tp==='week')d.setDate(d.getDate()+7*n);else if(tp==='month'){d.setDate(1);d.setMonth(d.getMonth()+n)}else{d.setMonth(0,1);d.setFullYear(d.getFullYear()+n)}ST.vsTopD=dayKey(d);render()},vsNav:id=>{ST.vsTopD=null;const p=ST.vsP||'month';const d=new Date((ST.vsD||todayKey())+'T00:00:00');if(p==='day')d.setDate(d.getDate()+(+id));else if(p==='week')d.setDate(d.getDate()+7*(+id));else if(p==='month')d.setMonth(d.getMonth()+(+id),1);else d.setFullYear(d.getFullYear()+(+id));ST.vsD=dayKey(d);render()},vsFile:id=>{ST.vsQ=id;render();window.scrollTo(0,0)},vsRep:()=>{if(canVis())printChoice(vsRepDoc(),'تقرير زيارات المراجعين - '+vsTitle().replace(/\//g,'-'))},arcNew:()=>{if(canArc())arcForm()},arcView:id=>{if(canArc())arcForm(id)},arcBatch:()=>{if(canArc())arcBatch()},arcRep:(id,b)=>{if(canArc())arcRep(b)},dir:()=>dirModal(),gluEdit:id=>{if(canGlu())gluEdit(id)},gluRep:(id,b)=>{if(canGlu())gluRep(b)},frmNew:id=>frmForm(id),frmView:id=>{const f=S.forms.get(id);if(f)frmForm(f.kind,id)},frmBlank:(id,b)=>downloadPdf(frmPdf(id,null),b),frmRep:(id,b)=>frmRep(id,b),frmGo:id=>{ST.tab='forms';ST.frmTab=id;renderNav();render()},
-  busyP:id=>{ST.busyP=+id;render()},dashEdit:()=>{DASH_EDIT=true;render();scrollTo({top:0,behavior:'smooth'})},dashDone:()=>{DASH_EDIT=false;render()},dashHide:id=>{const L=dashLay();const h=new Set(L.hidden||[]);h.add(id);dashSave({order:L.order.length?L.order:dashOrderNow(),hidden:[...h]})},dashShow:id=>{const L=dashLay();dashSave({order:L.order,hidden:(L.hidden||[]).filter(k=>k!==id)})},dashReset:()=>askConfirm('إرجاع ترتيب الصفحة الرئيسية الافتراضي وإظهار كل البطاقات؟','إرجاع',()=>dashSave({order:[],hidden:[]})),holS:id=>{ST.holS=id;render()},holAll:()=>holAll(),remOpen:()=>remOpen(),remNew:id=>remEdit(null,id),remEdit:id=>remEdit(id),remDone:id=>remDone(id),remNav:id=>{const [y,m]=(ST.remM||todayKey().slice(0,7)).split('-').map(Number);const d=new Date(y,m-1+(+id),1);ST.remM=d.getFullYear()+'-'+pad(d.getMonth()+1);render()},lvT:id=>{ST.lvT=id;render()},lvCal:id=>{ST.lvCal=id;render()},lvU:id=>{ST.lvU=id;render()},lvEmp:id=>lvEmp(id),lvNewFor:id=>leaveModal(null,{user:id}),leaveImp:()=>leaveImport(),pmNew:()=>pmForm(null),pmNewFor:id=>pmForm(null,{user:id}),pmView:id=>{const x=S.pmits.get(id);if(x&&!P('hr')&&x.user!==SESSION)return;pmView(id)},pmCfg:()=>pmCfgModal(),pmPdf:(id,t)=>pmPdf(t),
+  busyP:id=>{ST.busyP=+id;render()},needCfg:()=>needCfgModal(),repShortDocs:()=>repShortDocs(),ctlReg:()=>ctlModal(),monthRep:()=>monthRepModal(),cycPdf:(id,el)=>cycPdf(el),cycCount:id=>adjustModal(id),dashEdit:()=>{DASH_EDIT=true;render();scrollTo({top:0,behavior:'smooth'})},dashDone:()=>{DASH_EDIT=false;render()},dashHide:id=>{const L=dashLay();const h=new Set(L.hidden||[]);h.add(id);dashSave({order:L.order.length?L.order:dashOrderNow(),hidden:[...h]})},dashShow:id=>{const L=dashLay();dashSave({order:L.order,hidden:(L.hidden||[]).filter(k=>k!==id)})},dashReset:()=>askConfirm('إرجاع ترتيب الصفحة الرئيسية الافتراضي وإظهار كل البطاقات؟','إرجاع',()=>dashSave({order:[],hidden:[]})),holS:id=>{ST.holS=id;render()},holAll:()=>holAll(),remOpen:()=>remOpen(),remNew:id=>remEdit(null,id),remEdit:id=>remEdit(id),remDone:id=>remDone(id),remNav:id=>{const [y,m]=(ST.remM||todayKey().slice(0,7)).split('-').map(Number);const d=new Date(y,m-1+(+id),1);ST.remM=d.getFullYear()+'-'+pad(d.getMonth()+1);render()},lvT:id=>{ST.lvT=id;render()},lvCal:id=>{ST.lvCal=id;render()},lvU:id=>{ST.lvU=id;render()},lvEmp:id=>lvEmp(id),lvNewFor:id=>leaveModal(null,{user:id}),leaveImp:()=>leaveImport(),pmNew:()=>pmForm(null),pmNewFor:id=>pmForm(null,{user:id}),pmView:id=>{const x=S.pmits.get(id);if(x&&!P('hr')&&x.user!==SESSION)return;pmView(id)},pmCfg:()=>pmCfgModal(),pmPdf:(id,t)=>pmPdf(t),
   topDisp:id=>topModal(id),rxGo:id=>{ST.tab='tasks';ST.taskSub='rx';ST.rxP='month';ST.rxD=id+'-01';renderNav();render();window.scrollTo(0,0)},goInvPrint:(id,t)=>{ST.tab='inv';ST.filter=id;ST.q='';ST.cat='';renderNav();render();printCur(t)},
   schedSub:id=>{ST.schedSub=id;render()},oohCY:id=>{ST.oohCY=id;render()},oohCalcSave:id=>oohCalcSave(id),oohCalcReset:id=>{if(oohDoc(id))safe(()=>upd('ooh',String(id),{calc:{}})).then(()=>toast('رجعت الأرقام تلقائية'))},oohY:id=>{ST.oohY=id;render()},oohEdit:id=>oohEdit(id),oohV:id=>{ST.oohV=id;render()},oohNav:id=>{const [y,m]=ST.oohM.split('-').map(Number);const n=Math.min(12,Math.max(1,m+ +id));ST.oohM=y+'-'+pad(n);render()},oohPdf:(id,t)=>oohPdf(t),
   lang:()=>setLang(LANG==='en'?'ar':'en'),newTask:()=>taskForm(null),tempTask:()=>tempModal(),hrTab:id=>{ST.hrTab=id;render()},hrTaskF:id=>{ST.hrTaskF=id;render()},myTaskF:id=>{ST.hrTaskF=id;render()},taskSub:id=>{if(id!=='rx')ST.rxU='';ST.taskSub=id;render()},rxP:id=>{ST.rxP=id;render()},rxU:id=>{ST.rxU=id;render()},rxEP:id=>{ST.rxEP=id;render()},rxEMo:id=>{ST.rxEM=id;ST.rxEY=id.slice(0,4);ST.rxEP='d';render()},rxEYr:id=>{ST.rxEY=id;ST.rxEP='m';render()},
