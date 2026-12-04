@@ -976,6 +976,8 @@ function setStatus(){
 }
 async function init(){
   applyLang();
+  /* the copy inside Claude is a test copy: its data is separate from the official link */
+  if(!window.FBCFG){const b=document.createElement('div');b.id='testbar';b.innerHTML='🧪 نسخة تجريبية — البيانات هنا منفصلة وليست الرسمية. البرنامج الرسمي: <b dir="ltr">pharmacykfu.github.io/Pharmacy</b>';b.style.cssText='position:sticky;top:0;z-index:9500;background:#fef3c7;color:#92400e;border-bottom:1px solid #f59e0b;padding:6px 12px;font-size:13px;text-align:center';document.body.prepend(b)}
   renderNav();render();
   let d=null;try{if(window.claude&&claude.use)d=await claude.use('db')}catch(e){d=null}
   if(!d){mode='local';loadLocal();SESSION=ssGet('ph_session');checkSession();setStatus();renderNav();render();return}
