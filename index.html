@@ -1381,7 +1381,7 @@ function userModal(id){
       const active=a?sh.querySelector('#ua').checked:true;
       if(a&&a.role==='admin'&&(d.role!=='admin'||!active)&&admins.length<=1&&a.active!==false){toast('يجب أن يبقى مدير واحد مفعّل على الأقل');return}
       const perms={};sh.querySelectorAll('[data-perm]').forEach(c=>perms[c.dataset.perm]=c.checked);
-      const o={...(a?clean(a):{createdAt:new Date().toISOString()}),username:u,displayName:d.dn.trim(),title:d.title.trim(),role:d.role==='admin'?'admin':'staff',perms,active};
+      const o={...(a?clean(a):{createdAt:new Date().toISOString()}),username:u,displayName:d.dn.trim(),fullName:(d.fn||'').trim(),title:d.title.trim(),role:d.role==='admin'?'admin':'staff',perms,active};
       if(d.p){const h=await hashPw(d.p);o.salt=h.salt;o.hash=h.hash}
       sh.querySelector('#us').disabled=true;
       if(await safe(()=>put('accounts',u,o))){if(d.p&&S.pwreq.has('pr_'+u))await safe(()=>del('pwreq','pr_'+u));closeModal();toast(d.p&&a?'تم تعيين كلمة المرور الجديدة — أبلغ الموظف بها':'تم الحفظ')}else sh.querySelector('#us').disabled=false};
@@ -4860,7 +4860,7 @@ function userModal(id){
   openModal('<h3>'+(a?'تعديل مستخدم':'مستخدم جديد')+X+'</h3><form id="uf" class="form">'+
    fld('الاسم المختصر (يظهر في البرنامج) *','dn',v.displayName,'required')+fld('الاسم الكامل (للتقارير المطبوعة)','fn',v.fullName,'placeholder="الاسم الرباعي"')+fld('المسمى الوظيفي','title',v.title,'placeholder="صيدلي، فني صيدلة…"')+
    (a?'<div class="field full"><label>اسم المستخدم</label><input class="input" value="'+esc(a.username)+'" dir="ltr" disabled></div>':fld('اسم المستخدم *','u','','dir="ltr" autocapitalize="off" required placeholder="ahmad"','full'))+
-   fld('الإيميل (يدخل به) *','em',v.email||'','type="email" dir="ltr" autocapitalize="off" required','full')+
+   fld('الإيميل (يدخل به)','em',v.email||'','type="email" dir="ltr" autocapitalize="off" placeholder="يمكن إضافته لاحقاً"','full')+
    '<div class="field full"><label>نوع الحساب</label><select class="input" name="role"><option value="staff" '+(v.role!=='admin'?'selected':'')+'>موظف — صلاحيات محددة</option><option value="admin" '+(v.role==='admin'?'selected':'')+'>مدير — كل الصلاحيات وإدارة المستخدمين</option></select></div>'+
    '</form><div class="note small">بعد الحفظ أرسل للموظف رابط البرنامج: يختار «أول دخول» ويكتب نفس هذا الإيميل وكلمة مرور يختارها، ثم يؤكّد إيميله من الرسالة اللي توصله.</div>'+
    '<div id="permbox"><div class="small muted" style="margin:14px 0 6px">قوالب سريعة</div><div class="chips" style="padding-top:0;flex-wrap:wrap">'+TEMPLATES.map((t,i)=>'<button class="chip" data-tpl="'+i+'">'+t[0]+'</button>').join('')+'</div>'+
@@ -4876,13 +4876,13 @@ function userModal(id){
     const save=async e=>{e&&e.preventDefault();if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));
       const u=a?a.username:normUser(d.u),mail=String(d.em||'').trim().toLowerCase();
       if(!a){if(!validUser(u)){toast('اسم المستخدم: 3–30 حرفاً إنجليزياً أو أرقام، بدون مسافات');return}if(S.accounts.has(u)){toast('اسم المستخدم مستخدم مسبقاً');return}}
-      if(accounts().some(x=>x.username!==u&&(x.email||'')===mail)){toast('هذا الإيميل مستخدم لحساب آخر');return}
+      if(mail&&accounts().some(x=>x.username!==u&&(x.email||'')===mail)){toast('هذا الإيميل مستخدم لحساب آخر');return}
       const active=a?sh.querySelector('#ua').checked:true;
       if(a&&a.role==='admin'&&(d.role!=='admin'||!active)&&admins.length<=1&&a.active!==false){toast('يجب أن يبقى مدير واحد مفعّل على الأقل');return}
       const perms={};sh.querySelectorAll('[data-perm]').forEach(c=>perms[c.dataset.perm]=c.checked);
       const o={...(a?clean(a):{createdAt:new Date().toISOString()}),username:u,displayName:d.dn.trim(),fullName:(d.fn||'').trim(),title:d.title.trim(),role:d.role==='admin'?'admin':'staff',perms,active,email:mail,svc:sh.querySelector('#usvc').checked};if(!o.svc)delete o.svc;delete o.hash;delete o.salt;
       sh.querySelector('#us').disabled=true;
-      if(await safe(async()=>{await put('accounts',u,o);await fbInvite(u,mail,a&&a.email);if(a&&a.email&&a.email!==mail)await fbRevoke(u,mail);await fbLogin(u,mail)})){closeModal();toast('تم الحفظ — أرسل للموظف رابط البرنامج ليختار «أول دخول» بإيميله')}else sh.querySelector('#us').disabled=false};
+      if(await safe(async()=>{await put('accounts',u,o);if(!mail)return;await fbInvite(u,mail,a&&a.email);if(a&&a.email&&a.email!==mail)await fbRevoke(u,mail);await fbLogin(u,mail)})){closeModal();if(!mail){toast('تم الحفظ — بدون إيميل لن يستطيع الموظف الدخول حتى تضيفه');return}toast('تم الحفظ — أرسل للموظف رابط البرنامج ليختار «أول دخول» بإيميله')}else sh.querySelector('#us').disabled=false};
     f.onsubmit=save;sh.querySelector('#us').onclick=save;
     const dd=sh.querySelector('#ud');if(dd)dd.onclick=()=>{if(a.role==='admin'&&admins.length<=1){toast('لا يمكن حذف آخر مدير');return}askConfirm('حذف المستخدم '+(a.displayName||a.username)+'؟ تبقى سنداته في السجل.','حذف',()=>safe(async()=>{await del('accounts',a.username);if(a.email)try{await FB_fs.doc('invites/'+a.email).delete()}catch(e){}await fbRevoke(a.username,null);await fbLogin(a.username,null);}))};
   });
