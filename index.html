@@ -213,6 +213,7 @@ body.dragging{-webkit-user-select:none;user-select:none;touch-action:none}
 <div id="toast" class="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
@@ -221,6 +222,8 @@ window.FBCFG={apiKey:"AIzaSyCkbo-N3W_BijujKYEi_cZ9Tj61L9QlOGI",authDomain:"phamc
 window.FB_OWNER={h:"a8d9ac15f2ac636e8196d01857c32fc37de8aea8ee84e252f4227ebf491b9c04",u:"sabuardhyn"};
 (function(){
 firebase.initializeApp(FBCFG);
+/* App Check: every request carries a reCAPTCHA v3 token proving it comes from this page (enforced in the Firebase console) */
+try{if(firebase.appCheck&&/github\.io$/.test(location.hostname))firebase.appCheck().activate('6LcA5D8uAAAAALsLxTgvw9SBDE-SFyMJV8uvGJsZ',true)}catch(e){console.warn('AppCheck',e)}
 const auth=firebase.auth(),fs=firebase.firestore();
 try{fs.settings({ignoreUndefinedProperties:true,merge:true})}catch(e){}
 try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
