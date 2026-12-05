@@ -296,7 +296,7 @@ function showLogin(mode){const reg=mode==='reg';
   const fg=$g('#fg');if(fg)fg.onclick=async()=>{let e=$g('[name=e]').value.trim().toLowerCase();if(!e){$g('#er').textContent=t('اكتب إيميلك أولاً','Enter your email first');return}try{e=await toMail(e);await auth.sendPasswordResetEmail(e);$g('#er').innerHTML='<span class="ok">'+t('أرسلنا رابط تعيين كلمة المرور إلى إيميلك (راجع البريد غير المرغوب أيضاً)','We sent a password reset link to your email (check junk too)')+'</span>'}catch(x){$g('#er').textContent=em(x)}};
   $g('#f').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));let e=d.e.trim().toLowerCase();const b=ev.target.querySelector('button');b.disabled=true;$g('#er').textContent='';
     try{localStorage.setItem('fb_last',e);if(!reg)e=await toMail(e);
-      if(reg){if(String(d.p||'').length<6)throw {code:'x',message:t('كلمة المرور 6 خانات على الأقل','Password must be at least 6 characters')};if(d.p!==d.p2)throw {code:'x',message:t('كلمتا المرور غير متطابقتين','Passwords do not match')};await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);const c=await auth.createUserWithEmailAndPassword(e,d.p);await c.user.sendEmailVerification()}
+      if(reg){if(String(d.p||'').length<6)throw {code:'x',message:t('كلمة المرور 6 خانات على الأقل','Password must be at least 6 characters')};if(d.p!==d.p2)throw {code:'x',message:t('كلمتا المرور غير متطابقتين','Passwords do not match')};/* only emails the manager added (or the owner) may create a sign-in */{const h=await sha(e);if(h!==FB_OWNER.h){let ok=true;try{ok=(await fs.doc('reg/'+h).get()).exists}catch(x){ok=true}if(!ok)throw {code:'x',message:t('هذا الإيميل غير مسجّل لدى الصيدلية — راجع مدير الصيدلية ليضيفه','This email is not registered with the pharmacy — ask the manager to add it')}}}await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);const c=await auth.createUserWithEmailAndPassword(e,d.p);await c.user.sendEmailVerification()}
       else{const r=!!d.r;localStorage.setItem('fb_rem',r?'1':'0');await auth.setPersistence(r?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION);await auth.signInWithEmailAndPassword(e,d.p)}}
     catch(x){$g('#er').textContent=x.code==='x'?x.message:em(x);b.disabled=false}}}
 function showVerify(user){gate('<p>'+t('أرسلنا رابط تأكيد إلى ','We sent a verification link to ')+'<b dir="ltr">'+user.email+'</b>.<br>'+t('افتح بريدك واضغط الرابط (راجع البريد غير المرغوب أيضاً)، ثم ارجع هنا واضغط:','Open your email and click the link (check junk too), then come back and press:')+'</p><button id="ok">'+t('✓ أكّدت الإيميل','✓ I verified my email')+'</button><button class="g" id="rs">'+t('إعادة إرسال الرابط','Resend link')+'</button><button class="g" id="lo">'+t('تسجيل الخروج','Sign out')+'</button><div class="er" id="er"></div>');
@@ -4807,7 +4807,10 @@ function bumpIdle(){clearTimeout(idleTimer);if(SESSION&&!FB_REM)idleTimer=setTim
 /* sign-ins linked to an account by an email it no longer has (or a deleted account) stop working */
 async function fbRevoke(u,keep){try{const q=await FB_fs.collection('uids').where('u','==',u).get();for(const d of q.docs){if(!keep||d.data().email!==keep)await d.ref.delete()}}catch(e){}}
 async function fbLogin(u,mail){try{if(mail)await FB_fs.doc('logins/'+u).set({e:mail});else await FB_fs.doc('logins/'+u).delete()}catch(e){}}
-async function fbInvite(u,mail,old){if(old&&old!==mail){try{await FB_fs.doc('invites/'+old).delete()}catch(e){}}if(mail)await FB_fs.doc('invites/'+mail).set({u,at:new Date().toISOString()})}
+/* reg/{sha256(email)}: an empty marker that lets an added email create its sign-in (checked before «أول دخول») */
+const fbSha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(t).toLowerCase())))].map(b=>b.toString(16).padStart(2,'0')).join('');
+async function fbReg(mail,on){try{const r=FB_fs.doc('reg/'+await fbSha(mail));if(on)await r.set({ok:true});else await r.delete()}catch(e){}}
+async function fbInvite(u,mail,old){if(old&&old!==mail){try{await FB_fs.doc('invites/'+old).delete()}catch(e){}fbReg(old,false)}if(mail){await FB_fs.doc('invites/'+mail).set({u,at:new Date().toISOString()});fbReg(mail,true)}}
 async function fbReset(mail){try{await FB_auth.sendPasswordResetEmail(mail);toast('أُرسل رابط تعيين كلمة المرور إلى '+mail)}catch(e){toast('تعذّر الإرسال: '+(e.code||e.message))}}
 function userModal(id){
   const a=id?S.accounts.get(id):null;const v=a||{role:'staff',perms:{},active:true};
@@ -4874,7 +4877,7 @@ const _checkSession0=checkSession;let FB_SRVACC=0;
 checkSession=function(){if(SESSION&&!S.accounts.has(SESSION)&&FB_SRVACC<1){FB_SRVACC++;setTimeout(()=>{FB_SRVACC=2;_checkSession0()},8000);return}_checkSession0()};
 
 (function fbLoginsSync(){if(!FBME||!FBME.admin||!S.accounts.size){setTimeout(fbLoginsSync,3000);return}
-  (async()=>{for(const a of S.accounts.values()){if(a.email&&a.active!==false){try{const g=await FB_fs.doc('logins/'+a.username).get();if(!g.exists||g.data().e!==a.email)await fbLogin(a.username,a.email)}catch(e){}}}})()})();
+  (async()=>{for(const a of S.accounts.values()){if(a.email&&a.active!==false){try{const g=await FB_fs.doc('logins/'+a.username).get();if(!g.exists||g.data().e!==a.email)await fbLogin(a.username,a.email)}catch(e){}try{const r=await FB_fs.doc('reg/'+await fbSha(a.email)).get();if(!r.exists)await fbReg(a.email,true)}catch(e){}}}})()})();
 
 </script>
 </body>
