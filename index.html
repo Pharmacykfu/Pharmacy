@@ -1961,7 +1961,7 @@ function vHRTasks(){
   const per={};all.filter(t=>t.status!=='done').forEach(t=>per[t.assignee]=(per[t.assignee]||0)+1);
   const row=t=>{const p=PRIO[t.prio]||PRIO.normal,st=TSTAT[t.status]||TSTAT.open;const late=t.status!=='done'&&t.due&&daysTo(t.due)<0;
     return '<div class="row" data-act="viewTask" data-id="'+esc(t.id)+'" '+(t.status==='done'?'style="opacity:.65"':'')+'><div class="main"><div class="t" style="white-space:normal">'+(t.status==='done'?'✓ ':'')+esc(t.title)+(p.c?'<span class="badge '+p.c+'">'+p.l+'</span>':'')+'</div><div class="s">'+esc(accName(t.assignee))+' · <span class="badge '+st.c+'" style="margin:0">'+st.l+'</span>'+(t.status!=='done'?(t.seen?' · 👁 اطّلع':' · لم يطّلع بعد'):'')+(t.due?' · '+(late?'<span style="color:var(--danger)">متأخرة — ':'')+'الاستحقاق '+fmtDate(t.due)+(late?'</span>':''):'')+'</div></div><div class="end">‹</div></div>'};
-  return '<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn pri" data-act="newTask">+ مهمة جديدة</button><button class="btn" data-act="dutyPlan">📅 جداول المناوبة الأسبوعية</button></div>'+
+  return '<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn pri" data-act="newTask">+ مهمة جديدة</button></div>'+
    '<div class="chips" style="padding-top:0">'+chipRow([['open','المفتوحة'],['done','المكتملة'],['all','الكل']],f,'hrTaskF')+'</div>'+
    (Object.keys(per).length?'<div class="small muted" style="margin:6px 0 8px">مهام مفتوحة: '+Object.entries(per).map(([u,n])=>esc(accName(u))+' ('+n+')').join(' · ')+'</div>':'')+
    '<div class="card"><div class="list">'+(list.length?list.map(row).join(''):'<div class="empty">لا توجد مهام</div>')+'</div></div>';
@@ -2158,11 +2158,10 @@ function vTasksTab(){
   const asg=canAssign();const f=ST.hrTaskF||'open';
   const mineDuty=Object.keys(DUTIES).filter(k=>dutyFor(todayKey(),k)===SESSION).map(k=>DUTIES[k]);
   return '<div class="sec-h"><h2>المهام</h2></div>'+(subs.length>1?'<div class="chips" style="padding-top:0;margin-bottom:8px">'+chipRow(subs,'main','taskSub')+'</div>':'')+
-   (asg?'<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><button class="btn pri" data-act="newTask">+ مهمة جديدة</button><button class="btn" data-act="dutyPlan">📅 تعديل جداول المناوبة</button></div>':'')+
-   (mineDuty.length?'<div class="note" style="margin-bottom:10px">مناوبتك هذا الأسبوع: <b>'+mineDuty.map(esc).join('، ')+'</b></div>':'')+
+   (asg?'<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><button class="btn pri" data-act="newTask">+ مهمة جديدة</button></div>':'')+
+   (mineDuty.length?'<div class="note" style="margin-bottom:10px">مناوبتك هذا الأسبوع: <b>'+mineDuty.map(esc).join('، ')+'</b> <button class="btn sm" data-act="dutyGo" style="margin-inline-start:6px">عرض الجدول ‹</button></div>':'')+
    /* the duty itself (temperature reading, consumption import) is one tap away here, for the person on duty and the manager */
    ((isMgr()||dutyFor(todayKey())===SESSION||dutyFor(todayKey(),'consumption')===SESSION)?'<div class="card" style="margin-bottom:10px"><div class="list">'+(tempRowHTML()||((isMgr()||dutyFor(todayKey())===SESSION)?'<div class="row" data-act="tempTask"><div class="main"><div class="t">🌡 تسجيل درجة الحرارة</div><div class="s">'+(isWeekend(todayKey())?'اليوم عطلة — التسجيل اليومي من الأحد إلى الخميس':'')+'</div></div><div class="end">‹</div></div>':''))+consRowHTML()+'</div></div>':'')+
-   '<div class="sec"><div class="sec-h"><h2>📅 جداول المناوبة الأسبوعية</h2></div><div class="card" style="padding:8px">'+dutyTable()+'</div><p class="small muted">«تلقائي» = يكمل البرنامج التناوب مع تخطي الإجازات ومن عليه المناوبة الأخرى.</p></div>'+
    '<div class="sec"><div class="sec-h"><h2>'+(asg?'المهام المسندة':'مهامي')+'</h2></div>'+
    (asg?vHRTasks().replace(/^<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">.*?<\/div>/,''):
      '<div class="chips" style="padding-top:0">'+chipRow([['open','المفتوحة'],['done','المكتملة'],['all','الكل']],f,'myTaskF')+'</div><div class="card"><div class="list">'+(()=>{const l=[...S.tasks.values()].filter(t=>t.assignee===SESSION&&(f==='all'||(f==='done'?t.status==='done':t.status!=='done'))).sort((a,b)=>(a.status==='done')-(b.status==='done')||String(a.due||'9999').localeCompare(String(b.due||'9999')));
@@ -2805,7 +2804,7 @@ const OOH_TIME='من 12 ظهراً إلى 8 مساءً';
 const oohDoc=y=>S.ooh&&S.ooh.get(String(y));
 const oohWeekStart=k=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()-d.getDay());return dayKey(d)};
 function oohWeeks(doc){const m=new Map();Object.keys(doc.days||{}).sort().forEach(k=>{const w=oohWeekStart(k);if(!m.has(w))m.set(w,[]);m.get(w).push(k)});return [...m.entries()]}
-const schedSubChips=()=>'<div class="chips" style="margin-bottom:6px">'+chipRow([['day','📅 جدول الدوام'],['ooh','🌙 الدوام المسائي'],['calc','🧮 خارج الدوام']],ST.schedSub||'day','schedSub')+'</div>';
+const schedSubChips=()=>'<div class="chips" style="margin-bottom:6px">'+chipRow([['day','📅 جدول الدوام'],['ooh','🌙 الدوام المسائي'],['duty','🔁 المناوبات'],['calc','🧮 خارج الدوام']],ST.schedSub||'day','schedSub')+'</div>';
 /* calendar look (monthly grid, muted palette) for the after-hours roster */
 /* the app's report colours: teal brand, light teal group rows */
 const OOH_PAL=[['#0f766e','#ffffff'],['#2bb3a3','#ffffff'],['#c6e3de','#04211d'],['#16403a','#ffffff'],['#e9f1ef','#04211d'],['#5c8f88','#ffffff']];
@@ -2937,6 +2936,11 @@ function oohPdf(btn){const doc=oohDoc(ST.oohY);if(!doc)return;if((ST.oohV||'cal'
 function vSched(){
   if(ST.schedSub==='ooh')return schedSubChips()+vOoh();
   if(ST.schedSub==='calc')return schedSubChips()+vOohCalc();
+  /* weekly duty rosters (temperature, consumption import) live with the other schedules */
+  if(ST.schedSub==='duty'){const mine=Object.keys(DUTIES).filter(k=>dutyFor(todayKey(),k)===SESSION).map(k=>DUTIES[k]);
+    return schedSubChips()+'<div class="sec-h"><h2>المناوبات الأسبوعية</h2>'+(canAssign()?'<button class="btn" data-act="dutyPlan">✏️ تعديل الجداول</button>':'')+'</div>'+
+     (mine.length?'<div class="note" style="margin-bottom:10px">مناوبتك هذا الأسبوع: <b>'+mine.map(esc).join('، ')+'</b></div>':'')+
+     '<div class="card" style="padding:8px">'+dutyTable()+'</div><p class="small muted">«تلقائي» = يكمل البرنامج التناوب مع تخطي الإجازات ومن عليه المناوبة الأخرى.</p>'}
   if(!ST.schedView){ST.schedView='week';ST.schedWeek=weekStart(new Date());ST.schedMonth=todayKey().slice(0,7)}
   const days=schedDays(),cnt=schedCounts(days),staff=schedStaff(),mgr=isMgr();
   const empty=days.filter(k=>slotsFor(k).some(([s])=>s!=='ck3'&&!sv(schedDay(k),s).length)).length;
@@ -4780,7 +4784,7 @@ function scanResult(box,raw){const g=gs1Parse(raw);const vis=String(raw).replace
     box.querySelector('#scl').innerHTML=r.map(x=>'<div class="row" data-pick="'+esc(x.id)+'" style="cursor:pointer"><div class="main"><div class="t">'+esc(itemLabel(x))+'</div><div class="s">'+esc(x.generic||'')+'</div></div></div>').join('')||'<div class="muted small" style="padding:8px">لا نتائج</div>';
     box.querySelectorAll('[data-pick]').forEach(r=>r.onclick=async()=>{const x=S.items.get(r.dataset.pick);await upd('items',x.id,{gtins:[...new Set([...(x.gtins||[]),g.gtin])]});toast('تم ربط الباركود بـ '+itemLabel(x));scanResult(box,raw)})};
   q.oninput=list;list()}
-Object.assign(A,{cycAll:()=>{ST.cycAll=!ST.cycAll;render()},scan:()=>scanModal(),rxWeekGo:id=>{ST.tab='tasks';ST.taskSub='rx';ST.rxD=id;ST.rxP='week';renderNav();render();window.scrollTo(0,0)}});
+Object.assign(A,{dutyGo:()=>{ST.tab='sched';ST.schedSub='duty';renderNav();render();window.scrollTo(0,0)},cycAll:()=>{ST.cycAll=!ST.cycAll;render()},scan:()=>scanModal(),rxWeekGo:id=>{ST.tab='tasks';ST.taskSub='rx';ST.rxD=id;ST.rxP='week';renderNav();render();window.scrollTo(0,0)}});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const f=A[t.dataset.act];if(f){e.preventDefault();const need=ACT_PERM[t.dataset.act];if(need&&!(need==='mgr'?isMgr():P(need))){toast('ليست لديك صلاحية لهذا الإجراء');return}f(t.dataset.id,t)}});
 $('#main').addEventListener('input',e=>{
   const t=e.target;
