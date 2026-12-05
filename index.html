@@ -2940,8 +2940,8 @@ function vSched(){
   if(ST.schedSub==='duty'){const mine=Object.keys(DUTIES).filter(k=>dutyFor(todayKey(),k)===SESSION).map(k=>DUTIES[k]);
     return schedSubChips()+'<div class="sec-h"><h2>الأعمال</h2>'+(canAssign()?'<button class="btn" data-act="dutyPlan">✏️ تعديل التوزيع</button>':'')+'</div>'+
      (mine.length?'<div class="note" style="margin-bottom:10px">أعمالك هذا الأسبوع: <b>'+mine.map(esc).join('، ')+'</b></div>':'')+
-     '<div class="sec"><div class="sec-h"><h2 style="font-size:16px">📆 الأعمال اليومية</h2><span class="small muted">كل يوم دوام طوال الأسبوع</span></div><div class="card" style="padding:8px">'+dutyTable(['temperature'])+'</div></div>'+
-     '<div class="sec"><div class="sec-h"><h2 style="font-size:16px">🗓 الأعمال الأسبوعية</h2><span class="small muted">مرة واحدة في الأسبوع</span></div><div class="card" style="padding:8px">'+dutyTable(['consumption'])+'</div></div>'+
+     (()=>{const w=ST.dutyK==='weekly';return '<div class="chips" style="padding-top:0;margin-bottom:8px">'+chipRow([['daily','📆 الأعمال اليومية'],['weekly','🗓 الأعمال الأسبوعية']],w?'weekly':'daily','dutyK')+'</div>'+
+       '<p class="small muted" style="margin:0 0 8px">'+(w?'مرة واحدة في الأسبوع':'كل يوم دوام طوال الأسبوع')+'</p><div class="card" style="padding:8px">'+dutyTable([w?'consumption':'temperature'])+'</div>'})()+
      '<p class="small muted">«تلقائي» = يكمل البرنامج التناوب مع تخطي الإجازات ومن عليه العمل الآخر.</p>'}
   if(!ST.schedView){ST.schedView='week';ST.schedWeek=weekStart(new Date());ST.schedMonth=todayKey().slice(0,7)}
   const days=schedDays(),cnt=schedCounts(days),staff=schedStaff(),mgr=isMgr();
@@ -4786,7 +4786,7 @@ function scanResult(box,raw){const g=gs1Parse(raw);const vis=String(raw).replace
     box.querySelector('#scl').innerHTML=r.map(x=>'<div class="row" data-pick="'+esc(x.id)+'" style="cursor:pointer"><div class="main"><div class="t">'+esc(itemLabel(x))+'</div><div class="s">'+esc(x.generic||'')+'</div></div></div>').join('')||'<div class="muted small" style="padding:8px">لا نتائج</div>';
     box.querySelectorAll('[data-pick]').forEach(r=>r.onclick=async()=>{const x=S.items.get(r.dataset.pick);await upd('items',x.id,{gtins:[...new Set([...(x.gtins||[]),g.gtin])]});toast('تم ربط الباركود بـ '+itemLabel(x));scanResult(box,raw)})};
   q.oninput=list;list()}
-Object.assign(A,{dutyGo:()=>{ST.tab='sched';ST.schedSub='duty';renderNav();render();window.scrollTo(0,0)},cycAll:()=>{ST.cycAll=!ST.cycAll;render()},scan:()=>scanModal(),rxWeekGo:id=>{ST.tab='tasks';ST.taskSub='rx';ST.rxD=id;ST.rxP='week';renderNav();render();window.scrollTo(0,0)}});
+Object.assign(A,{dutyK:id=>{ST.dutyK=id;render()},dutyGo:()=>{ST.tab='sched';ST.schedSub='duty';renderNav();render();window.scrollTo(0,0)},cycAll:()=>{ST.cycAll=!ST.cycAll;render()},scan:()=>scanModal(),rxWeekGo:id=>{ST.tab='tasks';ST.taskSub='rx';ST.rxD=id;ST.rxP='week';renderNav();render();window.scrollTo(0,0)}});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const f=A[t.dataset.act];if(f){e.preventDefault();const need=ACT_PERM[t.dataset.act];if(need&&!(need==='mgr'?isMgr():P(need))){toast('ليست لديك صلاحية لهذا الإجراء');return}f(t.dataset.id,t)}});
 $('#main').addEventListener('input',e=>{
   const t=e.target;
