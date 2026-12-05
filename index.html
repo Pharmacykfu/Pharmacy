@@ -955,13 +955,13 @@ const OUT_TYPES=['dispense','clinic'];
 
 /* ---------- state ---------- */
 const LOGO={pharmacy:'',org:''};
-const S={pts:new Map(),rem:new Map(),pmits:new Map(),ooh:new Map(),itemdel:new Map(),items:new Map(),moves:new Map(),accounts:new Map(),tasks:new Map(),duty:new Map(),temps:new Map(),sched:new Map(),leaves:new Map(),evals:new Map(),hrcfg:new Map(),lvfiles:new Map(),rx:new Map(),forms:new Map(),rxarc:new Map(),visits:new Map(),pwreq:new Map(),settings:{name:'قسم الخدمات الصيدلانية',loginName:'صيدلية مجمع العيادات الطبية',clinics:DEF_CLINICS.slice(),expiryDays:90,source:'المستودع الطبي'}};
+const S={rem:new Map(),pmits:new Map(),ooh:new Map(),itemdel:new Map(),items:new Map(),moves:new Map(),accounts:new Map(),tasks:new Map(),duty:new Map(),temps:new Map(),sched:new Map(),leaves:new Map(),evals:new Map(),hrcfg:new Map(),lvfiles:new Map(),rx:new Map(),forms:new Map(),rxarc:new Map(),visits:new Map(),pwreq:new Map(),settings:{name:'قسم الخدمات الصيدلانية',loginName:'صيدلية مجمع العيادات الطبية',clinics:DEF_CLINICS.slice(),expiryDays:90,source:'المستودع الطبي'}};
 const ST={hrYear:'',hrMonth:(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')})(),tab:'dash',q:'',cat:'',invBy:lsGet('ph_invBy')||'generic',filter:'all',dq:'',cart:[],dtype:'patient',patient:'',fileNo:'',clinic:'',doctor:'',rxNo:'',note:'',period:'30',logType:'all',logPeriod:'30',logQ:'',pharmacist:lsGet('ph_pharmacist')};
 let db=null,mode='loading',loadedOnce=false;
 /* data version: bumped whenever the data changes; heavy calculations are reused until it does (and at most for 10 minutes) */
 let DV=0;const DVC=new Map();const bumpDV=()=>{DV++};
 function dvMemo(key,f){const e=DVC.get(key),now=Date.now();if(e&&e.v===DV&&now-e.t<6e5)return e.r;const r=f();DVC.set(key,{v:DV,t:now,r});return r}
-const COLS=['pts','items','moves','accounts','tasks','duty','temps','sched','leaves','evals','hrcfg','lvfiles','rx','forms','rxarc','visits','pwreq','itemdel','ooh','pmits','rem'];
+const COLS=['items','moves','accounts','tasks','duty','temps','sched','leaves','evals','hrcfg','lvfiles','rx','forms','rxarc','visits','pwreq','itemdel','ooh','pmits','rem'];
 
 /* ---------- storage ---------- */
 const LKEY='gov_pharmacy_v1';
@@ -2148,8 +2148,7 @@ function dutyTable(){
 }
 function vTasksTab(){
   /* prescriptions (dispensed counts) live here too, for those with the HR permission */
-  const subs=[['main','📋 المهام والمناوبات'],...(PT_ON()?[['pts','📨 تذكير المرضى'+(ptToday()?' ('+ptToday()+')':'')]]:[]),...(P('hr')?[['rx','💊 الوصفات']]:[]),...(canVis()?[['vis','👥 المراجعون']]:[]),...(isMgr()?[['ctl','🔐 المراقَب']]:[])];
-  if(PT_ON()&&ST.taskSub==='pts')return '<div class="sec-h"><h2>المهام</h2></div><div class="chips" style="padding-top:0;margin-bottom:8px">'+chipRow(subs,'pts','taskSub')+'</div>'+vPts();
+  const subs=[['main','📋 المهام والمناوبات'],...(P('hr')?[['rx','💊 الوصفات']]:[]),...(canVis()?[['vis','👥 المراجعون']]:[]),...(isMgr()?[['ctl','🔐 المراقَب']]:[])];
   if(isMgr()&&ST.taskSub==='ctl')return '<div class="sec-h"><h2>المهام</h2></div><div class="chips" style="padding-top:0">'+chipRow(subs,'ctl','taskSub')+'</div>'+vCtl();
   if(P('hr')&&ST.taskSub==='rx')return '<div class="sec-h"><h2>المهام</h2></div><div class="chips" style="padding-top:0">'+chipRow(subs,'rx','taskSub')+'</div>'+vRx();
   if(canVis()&&ST.taskSub==='vis')return '<div class="sec-h"><h2>المهام</h2></div><div class="chips" style="padding-top:0">'+chipRow(subs,'vis','taskSub')+'</div>'+vVisits();
@@ -3514,7 +3513,7 @@ function remTick(){if(!SESSION||!S.rem)return;const now=new Date(),k=dayKey(now)
     const [ok,cl]=b.querySelectorAll('button');ok.onclick=()=>{remDone(r.id+'|'+k);b.remove()};cl.onclick=()=>b.remove();document.body.appendChild(b);
     try{if(window.Notification&&Notification.permission==='granted')new Notification('🔔 '+r.title,{body:r.note||r.time||''})}catch(e){}})}
 /* reminders and official-holidays cards removed from the home screen at the user's request (code kept) */
-function dashInsights(){const its=items();const cards=[];let CK='';const push0=cards.push.bind(cards);cards.push=h=>push0([CK,h]);{const n=ptToday();if(n){CK='pts';cards.push('<div class="card"><div class="alert-h"><span data-act="ptGo" style="cursor:pointer">📨 تذكير المرضى <span class="badge warn">'+n+'</span> <span style="color:var(--brand)">‹</span></span></div><div class="small muted" style="padding:0 2px 4px">مرضى يحتاجون رسالة تذكير اليوم (وصفة لم تُستلم أو موعد علاج متكرر)</div></div>')}}if(P('hr')){CK='busy';cards.push(busyCard())}if(P('reports')){CK='need';cards.push(needCard())}if(P('items')||P('stockOut')){CK='cyc';cards.push(cycCard())}
+function dashInsights(){const its=items();const cards=[];let CK='';const push0=cards.push.bind(cards);cards.push=h=>push0([CK,h]);if(P('hr')){CK='busy';cards.push(busyCard())}if(P('reports')){CK='need';cards.push(needCard())}if(P('items')||P('stockOut')){CK='cyc';cards.push(cycCard())}
   /* most dispensed this week */
   {const [a,b]=topRange('week'),arr=topDispensed(a,b),top=arr.slice(0,5),max=Math.max(1,...top.map(x=>x.q));
    CK='top';cards.push('<div class="card"><div class="alert-h"><span data-act="topDisp" data-id="week" style="cursor:pointer">📈 الأكثر صرفاً هذا الأسبوع <span class="badge brand">'+arr.length+'</span> <span style="color:var(--brand)">‹</span></span></div><div class="list">'+
@@ -3535,7 +3534,7 @@ function dashInsights(){const its=items();const cards=[];let CK='';const push0=c
   CK='pm';cards.push(pmMyCard());
   return cards}
 /* ================= home screen: every card can be moved (long-press then drag) or hidden, per user ================= */
-const DASH_NM={pts:'تذكير المرضى',need:'طلب الاحتياج',cyc:'جرد هذا الأسبوع',stats:'الأرقام الرئيسية',today:'اليوم',busy:'أيام الضغط',rem:'تذكيراتي',hol:'الإجازات الرسمية',top:'الأكثر صرفاً',rxp:'إنتاجية الصيادلة',expm:'تنتهي هذا الشهر',pm:'استئذاناتي',tasks:'المهام المسندة',sg:'اقتراحات',expired:'تشغيلات منتهية',soon:'قريبة الانتهاء',low:'نواقص',dead:'أصناف راكدة',slow:'أصناف بطيئة الحركة',recent:'آخر الحركات'};
+const DASH_NM={need:'طلب الاحتياج',cyc:'جرد هذا الأسبوع',stats:'الأرقام الرئيسية',today:'اليوم',busy:'أيام الضغط',rem:'تذكيراتي',hol:'الإجازات الرسمية',top:'الأكثر صرفاً',rxp:'إنتاجية الصيادلة',expm:'تنتهي هذا الشهر',pm:'استئذاناتي',tasks:'المهام المسندة',sg:'اقتراحات',expired:'تشغيلات منتهية',soon:'قريبة الانتهاء',low:'نواقص',dead:'أصناف راكدة',slow:'أصناف بطيئة الحركة',recent:'آخر الحركات'};
 const DASH_WIDE=new Set(['stats','today','tasks','recent']);
 const dashLayKey=()=>'lay_'+SESSION;
 function dashLay(){const d=S.rem.get(dashLayKey());if(d&&Array.isArray(d.order))return d;try{const l=JSON.parse(localStorage.getItem('ph_lay_'+SESSION)||'null');if(l&&Array.isArray(l.order))return l}catch(e){}return {order:[],hidden:[]}}
@@ -4723,56 +4722,6 @@ const A={
   rxENav:id=>{const n=+id;if((ST.rxEP||'d')==='d'){const [y,m]=ST.rxEM.split('-').map(Number);const d=new Date(y,m-1+n,1);ST.rxEM=d.getFullYear()+'-'+pad(d.getMonth()+1);ST.rxEY=String(d.getFullYear())}else ST.rxEY=String(+ST.rxEY+n);render()},rxNav:id=>{const n=+id,p=ST.rxP||'day';const d=new Date((ST.rxD||todayKey())+'T00:00:00');if(p==='day')d.setDate(d.getDate()+n);else if(p==='week')d.setDate(d.getDate()+7*n);else if(p==='month')d.setMonth(d.getMonth()+n,1);else d.setFullYear(d.getFullYear()+n);ST.rxD=dayKey(d);render()},rxEdit:()=>rxModal(),rxImport:()=>rxImportModal(),rxDel:()=>rxDelModal(),rxRepM:()=>rxRepModal(),rxLast:()=>{const l=[...S.rx.keys()].filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort().pop();if(l){ST.rxD=l;ST.rxP='week';render()}},rxRep:(id,t)=>rxRep(t),leaveEdit:id=>leaveModal(id),hrCfg:()=>hrCfgModal(),leaveRep:(id,t)=>leaveRep(t),evalEdit:id=>evalModal(id),perfRep:(id,t)=>perfRep(t),schedView:id=>{ST.schedView=id;render()},schedNav:id=>{const n=+id;if(ST.schedView==='month'){const [y,m]=ST.schedMonth.split('-').map(Number);const d=new Date(y,m-1+n,1);ST.schedMonth=d.getFullYear()+'-'+pad(d.getMonth()+1)}else{const d=new Date(ST.schedWeek+'T00:00:00');d.setDate(d.getDate()+7*n);ST.schedWeek=dayKey(d)}render()},schedEdit:id=>schedEdit(id),schedAuto:()=>schedAutoFill(),schedClear:()=>schedClear(),schedCfg:()=>schedCfgModal(),schedPdf:()=>printChoice(schedRep(),'جدول الدوام - '+schedTitle()),consTask:()=>importModal(),dutyPlan:()=>dutyModal('temperature'),tempLog:()=>tempLogModal(),viewTask:id=>taskView(id),toggleDone:()=>{showDoneTasks=!showDoneTasks;render()},importCount:()=>importModal(),printCur:(id,t)=>printCur(t),pdfList:(id,t)=>{if(id==='dead'||id==='slow'){ST.slowDays=90;return downloadPdf(slowRep(),t)}pdfList(id,t)},invBy:id=>{ST.invBy=id;lsSet('ph_invBy',id);render()},printList:()=>printListModal(),newUser:()=>userModal(null),editUser:id=>userModal(id),me:()=>myAccountModal()
 };
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='pmm'&&t.value){ST.pmM=t.value;render()}else if(t.id==='vstw'&&t.value){ST.vsTopD=t.value;render()}else if(t.id==='vstm'&&t.value){ST.vsTopD=t.value+'-01';render()}else if(t.id==='vsty'){ST.vsTopD=t.value+'-01-01';render()}else if(t.id==='afy'){ST.afY=t.value;render()}else if(t.id==='hry'){if(/^g/.test(t.value))ST.hrYearG=t.value;else ST.hrYear=t.value;render()}else if(t.id==='hrm'&&t.value){ST.hrMonth=t.value;render()}else if(t.id==='frmm'&&t.value){ST.frmMonth=t.value;render()}else if(t.id==='lvlogy'){ST.lvLogY=t.value;render()}else if(t.id==='gluall'){ST.gluAll=t.checked;render()}else if(t.id==='arcall'){ST.arcAll=t.checked;render()}else if(t.id==='arcmiss'){ST.arcMiss=t.checked;render()}else if(t.id==='arcm'&&t.value){ST.arcMonth=t.value;render()}});
-/* ---------- patient reminders: the message goes from the pharmacy phone (WhatsApp / SMS); the app only lists who is due ---------- */
-const PT_RX_DAYS=7,PT_RX_REM=5,PT_RF_BEFORE=3;
-const ptPhone=p=>{let d=String(p||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[^\d]/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('05')&&d.length===10)d='966'+d.slice(1);else if(d.startsWith('5')&&d.length===9)d='966'+d;return d};
-const ptDue=p=>p.kind==='refill'?addDaysK(p.start,+p.every||30):addDaysK(p.start,PT_RX_DAYS);
-const ptFrom=p=>p.kind==='refill'?addDaysK(ptDue(p),-PT_RF_BEFORE):addDaysK(p.start,PT_RX_REM);
-const ptLast=p=>(p.sent||[]).slice(-1)[0];
-function ptState(p){if(p.status==='done')return 'done';const t=todayKey(),due=ptDue(p),from=ptFrom(p),ls=ptLast(p),sent=ls&&ls.d>=from;
-  if(p.kind==='rx'){if(t>due)return 'late';if(t<from)return 'wait';return sent?'sent':'send'}
-  if(t<from)return 'wait';if(!sent)return 'send';return t>due?'late':'sent'}
-const PT_ON=()=>!window.FBCFG;/* test copy only until approved for the official link */
-const ptToday=()=>!PT_ON()?0:[...S.pts.values()].filter(p=>['send','late'].includes(ptState(p))).length;
-function ptMsg(p){const ph=S.settings.loginName||S.settings.name||'الصيدلية';const nm=p.name?'عزيزنا '+p.name+'، ':'';const d=fmtDate(ptDue(p));
-  return p.kind==='refill'?nm+'نذكّركم بموعد صرف علاجكم المتكرر من '+ph+' بتاريخ '+d+'. نتمنى لكم دوام الصحة والعافية.'
-   :nm+'نذكّركم بأن وصفتكم الطبية جاهزة للاستلام من '+ph+'، ويجب استلامها خلال '+PT_RX_DAYS+' أيام من تاريخ الوصفة (آخر موعد '+d+'). نتمنى لكم دوام الصحة والعافية.'}
-const ptPut=(id,o)=>{const x={...o};delete x.id;return put('pts',id,x)};
-function ptSend(id,how){const p=S.pts.get(id);if(!p)return;const n=ptPhone(p.phone);if(n.length<11)return toast('رقم الجوال غير صحيح');const m=encodeURIComponent(ptMsg(p));
-  if(how==='wa')window.open('https://wa.me/'+n+'?text='+m,'_blank');else location.href='sms:+'+n+'?&body='+m;
-  ptPut(id,{...p,sent:[...(p.sent||[]),{d:todayKey(),t:nowHM(),u:SESSION,how}]})}
-function ptDone(id){const p=S.pts.get(id);if(!p)return;const rf=p.kind==='refill';
-  askConfirm(rf?'تسجيل صرف العلاج اليوم؟ الموعد القادم سيكون '+fmtDate(addDaysK(todayKey(),+p.every||30)):'تسجيل استلام المريض للوصفة؟',rf?'تم الصرف':'تم الاستلام',async()=>{
-    if(rf)await ptPut(id,{...p,start:todayKey(),hist:[...(p.hist||[]),{d:todayKey(),u:SESSION}]});else await ptPut(id,{...p,status:'done',closed:false,doneAt:todayKey(),doneBy:SESSION});toast('تم')})}
-const PT_ST={send:['يحتاج تذكير','warn'],sent:['تم التذكير','ok'],late:['تجاوز الموعد','danger'],wait:['لم يحن بعد',''],done:['منتهي','']};
-function ptRow(p){const s=ptState(p);let [sl,sc]=PT_ST[s];if(s==='done'&&p.closed)sl='أُغلق بدون استلام';else if(s==='done'&&p.kind==='refill')sl='متوقف';const ls=ptLast(p);
-  return '<div class="card" style="padding:12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b>'+esc(p.name||'—')+'</b>'+(p.mrn?' <span class="small muted">ملف '+esc(p.mrn)+'</span>':'')+
-   '<div class="small muted">'+(p.kind==='refill'?'🔁 علاج متكرر كل '+esc(p.every)+' يوم — الموعد '+fmtDate(ptDue(p)):'💊 وصفة '+fmtDate(p.start)+' — آخر موعد للاستلام '+fmtDate(ptDue(p)))+(p.note?' · '+esc(p.note):'')+'</div>'+
-   '<div class="small muted"><span dir="ltr">'+esc(p.phone||'')+'</span>'+(ls?' · آخر تذكير '+fmtDate(ls.d)+' '+esc(ls.t||'')+' ('+esc(shortName(ls.u))+')':'')+'</div></div><span class="badge '+sc+'" style="white-space:nowrap">'+sl+'</span></div>'+
-   '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+(p.status==='done'?'':'<button class="btn sm" data-act="ptWa" data-id="'+p.id+'">💬 واتساب</button><button class="btn sm" data-act="ptSms" data-id="'+p.id+'">✉️ رسالة نصية</button><button class="btn sm" data-act="ptDone" data-id="'+p.id+'">✅ '+(p.kind==='refill'?'تم الصرف':'تم الاستلام')+'</button>')+'<button class="btn sm" data-act="ptEdit" data-id="'+p.id+'" aria-label="تعديل">✏️</button></div></div>'}
-function vPts(){const all=[...S.pts.values()],f=ST.ptF||'today',nT=ptToday();
-  const L=f==='today'?all.filter(p=>['send','late'].includes(ptState(p))):f==='done'?all.filter(p=>p.status==='done'):all.filter(p=>p.kind===f&&p.status!=='done');
-  L.sort((a,b)=>f==='done'?String(b.doneAt||b.start).localeCompare(String(a.doneAt||a.start)):ptDue(a).localeCompare(ptDue(b)));
-  const ch=[['today','📨 للتذكير اليوم'+(nT?' ('+nT+')':'')],['rx','💊 وصفات بانتظار الاستلام'],['refill','🔁 علاج متكرر'],['done','✅ منتهية']];
-  return '<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><button class="btn pri" data-act="ptNew" data-id="rx">+ وصفة بانتظار الاستلام</button><button class="btn" data-act="ptNew" data-id="refill">+ علاج متكرر</button></div>'+
-   '<div class="chips" style="padding-top:0;margin-bottom:10px">'+chipRow(ch,f,'ptF')+'</div>'+
-   (L.length?L.map(ptRow).join(''):'<div class="card muted" style="padding:16px;text-align:center">'+(f==='today'?'لا يوجد مرضى يحتاجون تذكيراً اليوم':'لا يوجد')+'</div>')+
-   '<p class="small muted">الرسالة تُرسل من جوالك عبر واتساب أو الرسائل النصية، والبرنامج لا يرسل شيئاً بنفسه. الوصفة تظهر للتذكير بعد '+PT_RX_REM+' أيام من تاريخها (قبل نهاية المهلة بيومين)، والعلاج المتكرر قبل موعده بـ'+PT_RF_BEFORE+' أيام. اسم الدواء لا يُكتب في الرسالة.</p>'}
-function ptModal(id,kind){const p=id?S.pts.get(id):{kind:kind==='refill'?'refill':'rx',start:todayKey(),every:30};if(!p)return;const rf=p.kind==='refill';
-  openModal('<h3>'+(rf?'🔁 علاج متكرر':'💊 وصفة بانتظار الاستلام')+X+'</h3><form id="ptf" class="form">'+
-   fld('اسم المريض *','name',p.name,'required')+fld('رقم الملف','mrn',p.mrn,'dir="ltr"')+fld('رقم الجوال *','phone',p.phone,'required dir="ltr" inputmode="tel" placeholder="05xxxxxxxx"')+
-   fld(rf?'تاريخ آخر صرف *':'تاريخ الوصفة *','start',p.start,'type="date" required')+(rf?fld('يتكرر كل (يوم) *','every',p.every,'type="number" min="1" required'):'')+
-   fld('ملاحظة داخلية (لا تظهر في الرسالة)','note',p.note,'','full')+'</form>'+
-   '<div class="note small" style="margin:10px 0">نص الرسالة: '+esc(ptMsg({...p,name:p.name||'(اسم المريض)'}))+'</div>'+
-   '<div class="foot"><button class="btn pri" id="pts">حفظ</button>'+(id?'<span class="sp"></span>'+(p.status==='done'?'<button class="btn" id="pto">إعادة فتح</button>':'<button class="btn" id="ptc">'+(rf?'إيقاف التذكير':'إغلاق بدون استلام')+'</button>')+'<button class="btn danger" id="ptd">حذف</button>':'')+'<button class="btn" data-act="closeModal">رجوع</button></div>',
-  sh=>{const f=sh.querySelector('#ptf');
-   sh.querySelector('#pts').onclick=async()=>{if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));if(ptPhone(d.phone).length<11)return toast('رقم الجوال غير صحيح');
-     const o={...(id?p:{status:'open',sent:[],by:SESSION,at:new Date().toISOString()}),kind:p.kind,name:d.name.trim(),mrn:(d.mrn||'').trim(),phone:d.phone.trim(),start:d.start,note:(d.note||'').trim()};if(rf)o.every=+d.every;
-     await ptPut(id||uid(),o);closeModal();toast('تم الحفظ')};
-   const c=sh.querySelector('#ptc');if(c)c.onclick=async()=>{await ptPut(id,{...p,status:'done',closed:!rf,doneAt:todayKey(),doneBy:SESSION});closeModal()};
-   const o=sh.querySelector('#pto');if(o)o.onclick=async()=>{await ptPut(id,{...p,status:'open',closed:false});closeModal()};
-   const dl=sh.querySelector('#ptd');if(dl)dl.onclick=()=>askConfirm('حذف هذا التذكير نهائياً؟','حذف',()=>del('pts',id))})}
-Object.assign(A,{ptNew:id=>ptModal(null,id),ptEdit:id=>ptModal(id),ptWa:id=>ptSend(id,'wa'),ptSms:id=>ptSend(id,'sms'),ptDone:id=>ptDone(id),ptF:id=>{ST.ptF=id;render()},ptGo:()=>{ST.tab='tasks';ST.taskSub='pts';ST.ptF='today';renderNav();render();window.scrollTo(0,0)}});
 /* ---------- barcode scan (trial): GS1 DataMatrix on Saudi packs → GTIN, expiry, batch, serial ---------- */
 let SCAN=null;
 function zxLoad(){if(window.ZXing)return Promise.resolve();const urls=['https://cdn.jsdelivr.net/npm/@zxing/library@0.23.0/umd/index.min.js','https://unpkg.com/@zxing/library@0.23.0/umd/index.min.js','https://unpkg.com/@zxing/library@0.23.0'];
