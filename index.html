@@ -1150,7 +1150,13 @@ function badgesFor(it){
 const lasaOf=it=>(it&&Array.isArray(it.lasa)?it.lasa:[]).map(i=>S.items.get(i)).filter(Boolean);
 function riskBadges(it){if(!it)return '';let b='';if(it.hiAlert)b+='<span class="badge danger" title="'+esc(it.riskNote||'صنف عالي الخطورة — تأكد من التركيز والكمية')+'">🔴 خطورة عالية</span>';
   const la=lasaOf(it);if(la.length)b+='<span class="badge warn" title="'+esc('يشبه: '+la.map(itemLabel).join('، ')+(it.riskNote&&!it.hiAlert?' — '+it.riskNote:''))+'">🟠 متشابه</span>';return b}
-const HI_W=['INSULIN','HEPARIN','ENOXAPARIN','TINZAPARIN','WARFARIN','APIXABAN','RIVAROXABAN','DABIGATRAN','EDOXABAN','METHOTREXATE','POTASSIUM CHLORIDE','DIGOXIN','AMIODARONE','MORPHINE','FENTANYL','OXYCODONE','TRAMADOL','METHADONE','GLIBENCLAMIDE','GLYBURIDE','GLICLAZIDE','GLIMEPIRIDE','MAGNESIUM SULF','COLCHICINE','LITHIUM','CARBAMAZEPINE','PHENYTOIN'];
+/* ISMP list of high-alert medications in community/ambulatory care (2021): classes and named drugs; HI_OPT are worth a look but are not on the list */
+const HI_W=['INSULIN','GLARGINE','DEGLUDEC','DETEMIR','LISPRO','GLULISINE','GLIBENCLAMIDE','GLYBURIDE','GLICLAZIDE','GLIMEPIRIDE','GLIPIZIDE','WARFARIN','HEPARIN','ENOXAPARIN','TINZAPARIN','APIXABAN','RIVAROXABAN','DABIGATRAN','EDOXABAN','FONDAPARINUX','MORPHINE','FENTANYL','OXYCODONE','TRAMADOL','METHADONE','CODEINE','HYDROMORPHONE','TAPENTADOL','PETHIDINE','BUPRENORPHINE','CARBAMAZEPINE','LAMOTRIGINE','PHENYTOIN','VALPRO','METHOTREXATE','EPINEPHRINE','ADRENALINE','AZATHIOPRINE','CYCLOSPORIN','CICLOSPORIN','TACROLIMUS','MYCOPHENOL','SIROLIMUS','HYDROXYUREA','CAPECITABINE','TAMOXIFEN','LETROZOLE','ANASTROZOLE','IMATINIB','MERCAPTOPURINE','ISOTRETINOIN','ACITRETIN','THALIDOMIDE'];
+const HI_OPT=['CLOPIDOGREL','TICAGRELOR','PRASUGREL','COLCHICINE','FINASTERIDE','DUTASTERIDE','DIGOXIN','AMIODARONE','LITHIUM'];
+const HI_TOP=/\b(OINT|OINTMENT|CREAM|GEL|LOTION|EYE|EAR|DROPS?|SOLUTION FOR SKIN|SHAMPOO)\b/;
+const riskHay=it=>(String(it.generic||'')+' '+String(it.name||'')+' '+itemLabel(it)).toUpperCase();
+const hiCore=it=>{const G=riskHay(it);return HI_W.some(w=>G.includes(w))&&!HI_TOP.test(G)};
+const hiOpt=it=>{const G=riskHay(it);return !hiCore(it)&&HI_OPT.some(w=>G.includes(w))&&!HI_TOP.test(G)};
 function riskCard(it){const la=lasaOf(it);const m=isMgr();if(!it.hiAlert&&!la.length&&!m)return '';
   return '<div class="card" style="padding:10px 12px;margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px"><div style="font-weight:700">⚠️ الخطورة والتشابه</div>'+(m?'<button class="btn sm" data-act="riskEdit" data-id="'+esc(it.id)+'">✏️ تعديل</button>':'')+'</div>'+
    (it.hiAlert?'<div style="padding:4px 0"><span class="badge danger" style="margin:0">🔴 صنف عالي الخطورة</span> <span class="small muted">يُطلب تأكيد عند الصرف</span></div>':'')+
@@ -1192,18 +1198,25 @@ function repRisk(){const hi=items().filter(it=>!it.hidden&&it.hiAlert).sort((a,b
    sec('🟠 متشابهة',pairs.map(([a,b])=>'<div class="row"><div class="main"><div class="t" dir="auto" style="text-align:start">'+esc(itemLabel(a))+' ⟷ '+esc(itemLabel(b))+'</div>'+(a.riskNote||b.riskNote?'<div class="s">'+esc(a.riskNote||b.riskNote)+'</div>':'')+'</div></div>')),
   sh=>{sh.querySelector('#rkpdf').onclick=e=>downloadPdf(rep,e.currentTarget)})}
 /* first-time help: suggest items by active ingredient (high-alert) and same ingredient in different strengths (LASA) */
-function riskSuggest(){if(!isMgr()){toast('للمدير فقط');return}const all=items().filter(it=>!it.hidden);
-  const hi=all.filter(it=>{if(it.hiAlert)return false;const G=(String(it.generic||'')+' '+String(it.name||'')).toUpperCase();return HI_W.some(w=>G.includes(w))});
+function riskSuggest(showRej){if(!isMgr()){toast('للمدير فقط');return}const all=items().filter(it=>!it.hidden);
+  const rj=S.hrcfg.get('riskRej')||{};const rH=new Set(showRej?[]:rj.hi||[]),rL=new Set(showRej?[]:rj.lg||[]);const nRej=(rj.hi||[]).length+(rj.lg||[]).length;
+  const hi=all.filter(it=>!it.hiAlert&&!rH.has(it.id)&&(hiCore(it)||hiOpt(it))).sort((a,b)=>(hiCore(b)-hiCore(a))||itemLabel(a).localeCompare(itemLabel(b)));
   const byG=new Map();all.forEach(it=>{const g=normName(it.generic||'');if(!g)return;(byG.get(g)||byG.set(g,[]).get(g)).push(it)});
-  const grp=[...byG.values()].filter(a=>a.length>1&&new Set(a.map(x=>normName(x.strength||itemLabel(x)))).size>1).filter(a=>a.some(x=>a.some(y=>y!==x&&!(x.lasa||[]).includes(y.id))));
-  if(!hi.length&&!grp.length){toast('لا توجد اقتراحات جديدة ✓');return}
-  openModal('<h3>💡 اقتراح الأصناف'+X+'</h3><p class="small muted">اقتراح مبدئي من أصنافك — راجعه وشِل علامة أي صنف لا ينطبق.</p>'+
-   (hi.length?'<h3 style="font-size:15px;margin-top:10px">🔴 عالية الخطورة ('+hi.length+')</h3>'+hi.map(it=>'<label class="check" style="display:flex"><input type="checkbox" data-hi="'+esc(it.id)+'" checked> <span dir="auto">'+esc(itemLabel(it))+'</span></label>').join(''):'')+
-   (grp.length?'<h3 style="font-size:15px;margin-top:14px">🟠 نفس المادة بأكثر من تركيز ('+grp.length+')</h3>'+grp.map((a,i)=>'<label class="check" style="display:flex;align-items:flex-start"><input type="checkbox" data-lg="'+i+'" checked> <span dir="auto">'+a.map(x=>esc(itemLabel(x))).join(' ⟷ ')+'</span></label>').join(''):'')+
-   '<div class="foot"><button class="btn pri" id="rgs">اعتماد المحدد</button></div>',
-  sh=>{sh.querySelector('#rgs').onclick=async()=>{sh.querySelector('#rgs').disabled=true;let n=0;
-    const ok=await safe(async()=>{for(const c of sh.querySelectorAll('[data-hi]:checked')){await upd('items',c.dataset.hi,{hiAlert:true});n++}
-      for(const c of sh.querySelectorAll('[data-lg]:checked')){const a=grp[+c.dataset.lg];for(const x of a){const cur=S.items.get(x.id);const add=a.filter(y=>y.id!==x.id).map(y=>y.id).filter(y=>!(cur.lasa||[]).includes(y));if(add.length)await upd('items',x.id,{lasa:[...(cur.lasa||[]),...add]})}n++}});
+  const gk=a=>a.map(x=>x.id).sort().join('|');
+  const grp=[...byG.values()].filter(a=>a.length>1&&new Set(a.map(x=>normName(x.strength||itemLabel(x)))).size>1).filter(a=>!rL.has(gk(a))&&a.some(x=>a.some(y=>y!==x&&!(x.lasa||[]).includes(y.id))));
+  if(!hi.length&&!grp.length){toast('لا توجد اقتراحات جديدة ✓'+(nRej&&!showRej?' — المرفوضة: '+nRej:''));return}
+  const row=(attr,on,txt,sub)=>'<label class="check" style="display:flex;align-items:flex-start;gap:6px"><input type="checkbox" '+attr+(on?' checked':'')+'> <span><span dir="auto">'+txt+'</span>'+(sub?'<br><span class="small muted">'+sub+'</span>':'')+'</span></label>';
+  openModal('<h3>💡 اقتراح الأصناف'+X+'</h3><p class="small muted">حسب قائمة ISMP للأدوية عالية الخطورة في العيادات الخارجية. المحدد ✓ من القائمة، وغير المحدد اختياري. ما تشيل علامته يُحفظ كمرفوض ولا يُقترح مرة ثانية.</p>'+
+   (hi.length?'<h3 style="font-size:15px;margin-top:10px">🔴 عالية الخطورة ('+hi.length+')</h3>'+hi.map(it=>row('data-hi="'+esc(it.id)+'"',hiCore(it),esc(itemLabel(it)),hiCore(it)?'':'🟡 اختياري — ليس في قائمة ISMP')).join(''):'')+
+   (grp.length?'<h3 style="font-size:15px;margin-top:14px">🟠 نفس المادة بأكثر من تركيز ('+grp.length+')</h3>'+grp.map((a,i)=>row('data-lg="'+i+'"',true,a.map(x=>esc(itemLabel(x))).join(' ⟷ '),'')).join(''):'')+
+   '<div class="foot"><button class="btn pri" id="rgs">اعتماد المحدد</button>'+(nRej&&!showRej?'<button class="btn" id="rgr">إظهار المرفوضة ('+nRej+')</button>':'')+'</div>',
+  sh=>{const rr=sh.querySelector('#rgr');if(rr)rr.onclick=()=>{closeModal();riskSuggest(true)};
+    sh.querySelector('#rgs').onclick=async()=>{sh.querySelector('#rgs').disabled=true;let n=0;
+    const ok=await safe(async()=>{const nh=new Set(rj.hi||[]),nl=new Set(rj.lg||[]);
+      for(const c of sh.querySelectorAll('[data-hi]')){if(c.checked){await upd('items',c.dataset.hi,{hiAlert:true});nh.delete(c.dataset.hi);n++}else nh.add(c.dataset.hi)}
+      for(const c of sh.querySelectorAll('[data-lg]')){const a=grp[+c.dataset.lg];if(!c.checked){nl.add(gk(a));continue}nl.delete(gk(a));
+        for(const x of a){const cur=S.items.get(x.id);const add=a.filter(y=>y.id!==x.id).map(y=>y.id).filter(y=>!(cur.lasa||[]).includes(y));if(add.length)await upd('items',x.id,{lasa:[...(cur.lasa||[]),...add]})}n++}
+      await put('hrcfg','riskRej',{hi:[...nh],lg:[...nl],at:new Date().toISOString()})});
     if(ok){closeModal();toast('تم ✓ '+n+' تصنيف')}else sh.querySelector('#rgs').disabled=false}})}
 function movesIn(period,types){
   let all=[...S.moves.values()].filter(m=>!m.cancelled);
