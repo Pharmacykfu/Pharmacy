@@ -4065,7 +4065,7 @@ function lblItems(o){let L=items().filter(it=>!it.hidden);
   return L}
 async function lblPdf(L,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 30px "IBM Plex Sans Arabic"')}catch(e){}
   const MM=11.811,Z=!!o.zebra,W=Z?795:Math.round(210*MM),H=Z?480:Math.round(297*MM),LW=Z?W:63.5*MM,LH=Z?H:38.1*MM,X0=Z?0:7.2*MM,Y0=Z?0:15.1*MM,GX=2.5*MM,PER=Z?1:21;const pages=[];
-  for(let p=0;p<L.length;p+=PER){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const K=Z?4:1;for(let p=0;p<L.length;p+=PER){const c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);
     L.slice(p,p+PER).forEach((it,i)=>{if(!it)return;const col=i%3,row=Math.floor(i/3);const lx=Z?0:X0+(2-col)*(LW+GX),ly=Y0+row*LH,pad=2.2*MM;
       if(o.border){x.strokeStyle='#bbb';x.lineWidth=2;x.setLineDash([12,8]);x.strokeRect(lx+3,ly+3,LW-6,LH-6);x.setLineDash([])}
       const fit=(t,mw,sz,wt,dir)=>{x.direction=dir||'ltr';let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>18){z-=2;x.font=wt+' '+z+'px '+F}return z};
@@ -4088,7 +4088,7 @@ async function lblPdf(L,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma,Ari
       const marks=[it.cold?['تبريد 2–8°','#1d4ed8']:null,it.controlled?['مراقَب','#6d28d9']:null].filter(Boolean);let mx=lx+pad;x.direction='rtl';x.textAlign='left';x.font='700 32px '+F;
       marks.forEach(([s,cl])=>{const w=x.measureText(s).width+24;x.fillStyle=cl;x.beginPath();x.roundRect?x.roundRect(mx,by-22,w,44,10):x.rect(mx,by-22,w,44);x.fill();x.fillStyle='#fff';x.textAlign='center';x.fillText(s,mx+w/2,by+1);x.textAlign='left';mx+=w+10})});
     pages.push(c)}
-  return pdfFromJpegs(pages.map(c=>{const b=atob(c.toDataURL('image/jpeg',.88).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return {u:u8,w:c.width,h:c.height,tx:[],...(o.zebra?{pg:[190.8,115.2]}:{})}}))}
+  return pdfFromJpegs(pages.map(c=>{const b=atob(c.toDataURL('image/jpeg',Z?1:.95).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return {u:u8,w:c.width,h:c.height,tx:[],...(o.zebra?{pg:[190.8,115.2]}:{})}}))}
 /* one item's label from its own card: copies and where to start on a part-used sheet */
 function lbl1Modal(id){const it=S.items.get(id);if(!it)return;
   openModal('<h3>🏷 ملصق — '+esc(itemLabel(it))+X+'</h3><form id="l1f" class="form">'+fld('عدد النسخ','n',1,'type="number" min="1" max="63" inputmode="numeric"')+fld('يبدأ من الملصق رقم (1–21)','st',1,'type="number" min="1" max="21" inputmode="numeric"')+
@@ -4114,7 +4114,7 @@ const DOSE_RX=[
  [/^(مره واحده|مره) (يوميا|في اليوم|باليوم)/,'once daily'],[/^مرتين (يوميا|في اليوم|باليوم)/,'twice daily'],[/^(ثلاث|ثلاثه) مرات (يوميا|في اليوم|باليوم)?/,'three times daily'],[/^(اربع|اربعه) مرات (يوميا|في اليوم|باليوم)?/,'four times daily'],
  [/^(\d+) مرات (يوميا|في اليوم|باليوم)/,m=>m[1]+' times daily'],[/^(\d+) مرات/,m=>m[1]+' times'],[/^مرتين/,'twice'],[/^(ثلاث|ثلاثه) مرات/,'three times'],[/^مره (اسبوعيا|في الاسبوع|بالاسبوع)/,'once weekly'],[/^مره (شهريا|في الشهر)/,'once monthly'],[/^مره/,'once'],
  [/^كل (\d+|[^\s]+) (ساعات|ساعه)/,m=>dn(m[1])?'every '+dn(m[1])+' hours':null],[/^كل يوم/,'every day'],[/^يوم بعد يوم|^يوم ويوم لا/,'every other day'],[/^كل اسبوع/,'every week'],
- [/^يوميا/,'daily'],[/^اسبوعيا/,'weekly'],[/^شهريا/,'monthly'],[/^(عند اللزوم|عند الحاجه)/,'as needed'],[/^صباحا ومساء/,'morning and evening'],[/^صباحا/,'in the morning'],[/^(مساء|مساءا|بالليل|ليلا)/,'at night'],[/^قبل النوم/,'at bedtime'],
+ [/^يوميا/,'daily'],[/^اسبوعيا/,'weekly'],[/^شهريا/,'monthly'],[/^(عند اللزوم|عند الحاجه)/,'as needed'],[/^صباحا ومساء/,'morning and evening'],[/^صباحا/,'in the morning'],[/^(بالمساء|في المساء)/,'in the evening'],[/^(بالصباح|في الصباح)/,'in the morning'],[/^(مساء|مساءا|بالليل|ليلا)/,'at night'],[/^قبل النوم/,'at bedtime'],
  [/^بعد (الاكل|الطعام|الوجبات?)/,'after meal'],[/^قبل (الاكل|الطعام|الوجبات?)/,'before meal'],[/^مع (الاكل|الطعام|الوجبات?)/,'with meal'],[/^(علي الريق|علي معده فارغه)/,'on an empty stomach'],
  [/^بعد الفطور/,'after breakfast'],[/^قبل الفطور/,'before breakfast'],[/^بعد الغداء/,'after lunch'],[/^بعد العشاء/,'after dinner'],[/^قبل العشاء/,'before dinner'],[/^بنصف ساعه/,'by half an hour'],
  [/^في كل عين/,'in each eye'],[/^في العين (اليمنى|اليمين)/,'in the right eye'],[/^في العين (اليسرى|اليسار)/,'in the left eye'],[/^في العين/,'in the eye'],[/^في كل اذن/,'in each ear'],[/^في الاذن/,'in the ear'],
@@ -4129,7 +4129,7 @@ function doseEn(ar){let s=String(ar||'').replace(/[ً-ْـ]/g,'').replace(/[أإ
     if(!hit){/* a joined "و" (وبعد ، وقبل): split it off */if(/^و\S/.test(s)){out.push('and');s=s.slice(1);continue}const w=s.split(' ')[0];miss.push(w);s=s.slice(w.length).trim()}}
   let t=out.map((p,k)=>k&&/^(One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Half|Quarter|Apply)\b/.test(p)?p.charAt(0).toLowerCase()+p.slice(1):p).join(' ').replace(/\s+/g,' ').trim();if(t)t=t.charAt(0).toUpperCase()+t.slice(1);return {en:t,miss}}
 async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 30px "IBM Plex Sans Arabic"')}catch(e){}
-  const W=795,H=480,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';
+  /* drawn at 4× (about 1200 dpi) so text and logo stay crisp on the printer and on screen; layout numbers stay in the 300-dpi grid */const W=795,H=480,K=o.preview?2:4,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';
   const P=18,fit=(t,mw,sz,wt)=>{let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>14){z-=1;x.font=wt+' '+z+'px '+F}return z};
   /* header: English on the left, the university logo in the middle, Arabic on the right */
   const lg=LOGO.org?await loadImg(LOGO_U.org||LOGO.org):null;const ar=W-P;let side=lg?0:330;
@@ -4161,10 +4161,10 @@ function debModal(id){const it=S.items.get(id);if(!it)return;const bs=batches(it
     const tw=()=>{const r=doseEn(f.elements.ar.value);const cur=f.elements.en.value.trim();if(autoEn!==null&&(cur===''||cur===autoEn)){f.elements.en.value=r.en;autoEn=r.en}
       sh.querySelector('#dbtw').innerHTML=f.elements.ar.value.trim()&&r.miss.length?'<span style="color:var(--warn)">⚠ كلمات لم تُترجم: '+esc(r.miss.join('، '))+' — راجع الإنجليزي أو اكتبه بنفسك</span>':''};
     f.elements.ar.addEventListener('input',tw);f.elements.en.addEventListener('input',()=>{if(f.elements.en.value.trim()!==autoEn)autoEn=f.elements.en.value.trim()===''?'':null});
-    let tm=null;const pv=()=>{clearTimeout(tm);tm=setTimeout(async()=>{const c=await debCanvas(it,get());c.style.cssText='width:100%;max-width:340px;border:1px solid var(--line);border-radius:8px;background:#fff';const b=sh.querySelector('#dbpv');b.innerHTML='';b.appendChild(c)},150)};
+    let tm=null;const pv=()=>{clearTimeout(tm);tm=setTimeout(async()=>{const c=await debCanvas(it,{...get(),preview:1});c.style.cssText='width:100%;max-width:340px;border:1px solid var(--line);border-radius:8px;background:#fff';const b=sh.querySelector('#dbpv');b.innerHTML='';b.appendChild(c)},150)};
     f.oninput=pv;f.onchange=pv;pv();
     sh.querySelector('#dbgo').onclick=async e=>{const o=get();if(f.elements.keep&&f.elements.keep.checked&&(o.ar!==(it.doseAr||'')||o.en!==(it.doseEn||'')))safe(()=>upd('items',id,{doseAr:o.ar,doseEn:o.en}));
-      downloadPdf({title:'ملصق - '+itemLabel(it),build:async()=>{const c=await debCanvas(it,o);const b=atob(c.toDataURL('image/jpeg',.92).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return pdfFromJpegs([{u:u8,w:c.width,h:c.height,tx:[],pg:[190.8,115.2]}])}},e.currentTarget)}})}
+      downloadPdf({title:'ملصق - '+itemLabel(it),build:async()=>{const c=await debCanvas(it,o);const b=atob(c.toDataURL('image/jpeg',1).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return pdfFromJpegs([{u:u8,w:c.width,h:c.height,tx:[],pg:[190.8,115.2]}])}},e.currentTarget)}})}
 function lblModal(){const all=items().filter(it=>!it.hidden);const cats=[...new Set(all.map(i=>i.cat).filter(Boolean))].sort(catCmp);const shelves=[...new Set(all.map(i=>String(i.shelf||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
   const o={scope:'stock',cat:cats[0]||'',shelf:shelves[0]||'',pick:[],border:true};
   openModal('<h3>🏷 ملصقات الأصناف'+X+'</h3><p class="small muted" style="margin-top:0">ورق A4 — 21 ملصقاً في الصفحة (63.5×38.1 مم، مقاس ملصقات L7160 الشائع) أو ورق عادي يُقص على الإطار. الأصناف عالية الخطورة بشريط أحمر والمتشابهة بشريط برتقالي.</p>'+
