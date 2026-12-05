@@ -1245,7 +1245,7 @@ function slowRep(){
   const rows=[];if(d.dead.length){rows.push({group:'📦 راكد — بدون صرف '+(ST.slowDays||90)+' يوماً',count:d.dead.length});d.dead.forEach(r=>rows.push(row(r)))}
   if(d.slow.length){n=0;rows.push({group:'🐢 بطيء الحركة — الرصيد يكفي أكثر من سنة',count:d.slow.length});d.slow.forEach(r=>rows.push(row(r)))}
   return {title:'تقرير الأصناف الراكدة وبطيئة الحركة',sub:'بدون صرف خلال '+(ST.slowDays||90)+' يوماً',meta:[['راكد',String(d.dead.length)],['بطيء الحركة',String(d.slow.length)],['قد ينتهي قبل صرفه',String([...d.dead,...d.slow].filter(slowRisk).length)]],
-    head:['#','الاسم التجاري','الاسم العلمي','الرصيد','آخر صرف','أقرب انتهاء','ملاحظة'],widths:[.04,.21,.21,.1,.13,.13,.18],rows,noCount:true,headAlign:'center',align:(ri,ci)=>ci===1||ci===2?'right':'center',
+    head:['#','الاسم التجاري','الاسم العلمي','الرصيد','آخر صرف','أقرب انتهاء','ملاحظة'],widths:[.065,.205,.205,.1,.13,.13,.165],rows,noCount:true,headAlign:'center',align:(ri,ci)=>ci===1||ci===2?'right':'center',
     notice:d.histDays<(ST.slowDays||90)?'*سجل الحركات يغطي '+d.histDays+' يوماً فقط — قد يظهر بعض الأصناف راكداً لعدم تسجيل صرفها.':'',sign:['رئيس القسم']};
 }
 
