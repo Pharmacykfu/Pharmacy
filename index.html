@@ -40,6 +40,10 @@
 :root{--r:18px;--shadow:0 2px 6px rgba(20,40,60,.05),0 6px 18px rgba(20,40,60,.06)}
 .card{border-color:transparent}
 @media (prefers-color-scheme:dark){.card{border-color:var(--line)}}
+.ulogo{display:inline-grid;place-items:center;flex:none;border-radius:14px}
+.hdr .ulogo img{height:46px;max-width:96px;object-fit:contain}.nav .brand .ulogo img{width:auto;height:34px;max-width:64px;object-fit:contain;border-radius:0}
+@media (prefers-color-scheme:dark){.ulogo{background:#eef6f4;padding:5px 7px;box-shadow:0 0 0 1px rgba(255,255,255,.06)}.hdr .ulogo img{height:38px}.nav .brand .ulogo img{height:28px}}
+@media (max-width:599px){.hdr .ulogo img{height:38px}}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
@@ -987,6 +991,15 @@ let LOGOV=0;const LOGO_U={};
 function dataUrlToObj(u){try{const m=/^data:([^;,]+);base64,(.*)$/.exec(u||'');if(!m)return u||'';const b=atob(m[2]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return URL.createObjectURL(new Blob([a],{type:m[1]}))}catch(e){return u||''}}
 function setLogos(v){LOGO.pharmacy=okImg(v&&v.pharmacy);LOGO.org=okImg(v&&v.org);LOGOV++;['pharmacy','org'].forEach(k=>{if(LOGO_U[k]&&LOGO_U[k].startsWith('blob:'))URL.revokeObjectURL(LOGO_U[k]);LOGO_U[k]=LOGO[k]?dataUrlToObj(LOGO[k]):''})}
 async function saveLogos(){setLogos({pharmacy:LOGO.pharmacy,org:LOGO.org});if(mode==='local')saveLocal();else await db.doc('settings/logos').set({pharmacy:LOGO.pharmacy,org:LOGO.org});render();renderNav()}
+/* in-app header and side menu only: the pharmacy logo with its white box removed and trimmed (printouts keep the original file) */
+const LOGO_T={};let LOGO_TV=-1;
+function logoTrans(){if(LOGO_TV===LOGOV||!LOGO.pharmacy)return;const v=LOGOV;LOGO_TV=v;const im=new Image();im.onload=()=>{try{
+  const W=im.naturalWidth,H=im.naturalHeight,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,W,H),p=d.data;
+  let x0=W,y0=H,x1=-1,y1=-1;for(let i=0;i<p.length;i+=4){const m=Math.min(p[i],p[i+1],p[i+2]);if(m>=238)p[i+3]=0;else if(m>205)p[i+3]=Math.round(p[i+3]*(238-m)/33);
+    if(p[i+3]>24){const k=i/4,px=k%W,py=(k/W)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}}
+  if(x1<0)return;x.putImageData(d,0,0);const pad=2,cw=x1-x0+1+pad*2,ch=y1-y0+1+pad*2,o=document.createElement('canvas');o.width=cw;o.height=ch;o.getContext('2d').drawImage(c,x0-pad,y0-pad,cw,ch,0,0,cw,ch);
+  o.toBlob(b=>{if(!b||v!==LOGOV)return;if(LOGO_T.pharmacy)URL.revokeObjectURL(LOGO_T.pharmacy);LOGO_T.pharmacy=URL.createObjectURL(b);const pl=$('#plogo');if(pl)pl.dataset.k='';renderNav();render()},'image/png')}catch(e){}};im.src=LOGO_U.pharmacy||LOGO.pharmacy}
+const uiLogo=()=>{logoTrans();return LOGO.pharmacy?'<span class="ulogo"><img src="'+esc(LOGO_T.pharmacy||LOGO_U.pharmacy||LOGO.pharmacy)+'" alt="شعار الصيدلية"></span>':''};
 const logoImg=(k,cls)=>LOGO[k]?'<img'+(cls?' class="'+cls+'"':'')+' src="'+esc(LOGO_U[k]||LOGO[k])+'" alt="'+(k==='org'?'شعار الجهة':'شعار الصيدلية')+'">':'';
 function logosBlock(){return (LOGO.pharmacy||LOGO.org)?'<div class="logos"><span>'+logoImg('pharmacy')+'</span><span>'+logoImg('org')+'</span></div>':''}
 function setSettings(v){S.settings={name:String(v.name||'قسم الخدمات الصيدلانية'),loginName:String(v.loginName||'صيدلية مجمع العيادات الطبية'),clinics:Array.isArray(v.clinics)&&v.clinics.length?v.clinics.map(String):DEF_CLINICS.slice(),expiryDays:int(v.expiryDays)||90,source:String(v.source||'المستودع الطبي')}}
@@ -3373,7 +3386,7 @@ function vRepTab(){const subs=[...(P('reports')?[['rep','📊 التقارير']
   return '<div class="sec-h"><h2>التقارير</h2></div>'+(subs.length>1?'<div class="chips" style="padding-top:0;margin-bottom:8px">'+chipRow(subs,k,'repSub')+'</div>':'')+body}
 const NAVC={dash:'#2563eb',inv:'#c2410c',rep:'#15803d',sched:'#7c3aed',tasks:'#be185d',forms:'#0e7490',hr:'#a16207',users:'#475569'};
 function renderNav(){
-  $('#nav').innerHTML='<div class="brand">'+(LOGO.pharmacy?logoImg('pharmacy'):'<div class="logo">✚</div>')+'<span>إدارة الصيدلية</span></div>'+
+  $('#nav').innerHTML='<div class="brand">'+(LOGO.pharmacy?uiLogo():'<div class="logo">✚</div>')+'<span>إدارة الصيدلية</span></div>'+
     visibleTabs().map(([k,l])=>{const c=NAVC[k]||'#0f766e';return '<button data-act="tab" data-id="'+k+'" class="'+(ST.tab===k?'on':'')+'"><span class="ni" style="--c:'+c+';--t:'+c+'22">'+IC[k]+'</span><span>'+l+'</span></button>'}).join('');
 }
 /* data-driven refreshes: coalesced for 150 ms, and held back while a window is open or the app is in the background
@@ -3386,7 +3399,7 @@ function dashFold(){document.querySelectorAll('#main .dgrid>.dblk').forEach(b=>{
 document.addEventListener('click',e=>{const h=e.target.closest('#main .dgrid:not(.edit)>.dblk.cc .ccard>.alert-h');if(!h||e.target.closest('[data-act],button,a,input,select'))return;const b=h.closest('.dblk');const k=b.dataset.dk;const o=!b.classList.contains('open');b.classList.toggle('open',o);if(o)dOpen().add(k);else dOpen().delete(k);try{localStorage.setItem('ph_dopen',JSON.stringify([...dOpen()]))}catch(x){}});
 function render(){if(DRAG){RPEND=true;return}const _t0=performance.now();try{render0()}finally{try{if(ST.tab==='dash')dashFold()}catch(e){}/* tab bars scroll sideways on phones: keep the open tab in view */try{document.querySelectorAll('#main .chips>.chip.on').forEach(c=>{const b=c.parentElement;if(b.scrollWidth>b.clientWidth+2){const r=c.getBoundingClientRect(),q=b.getBoundingClientRect();if(r.left<q.left||r.right>q.right)b.scrollLeft+=(r.left<q.left?r.left-q.left-12:r.right-q.right+12)}})}catch(e){}const ms=performance.now()-_t0;if(ms>250){try{const a=JSON.parse(localStorage.getItem('ph_perf')||'[]');a.unshift({tab:ST.tab+(ST.hrTab&&ST.tab==='hr'?'/'+ST.hrTab:'')+(ST.schedSub&&ST.tab==='sched'?'/'+ST.schedSub:''),ms:Math.round(ms),at:new Date().toISOString()});localStorage.setItem('ph_perf',JSON.stringify(a.slice(0,20)))}catch(e){}}}}
 function render0(){if(RQ){clearTimeout(RQ);RQ=0}RPEND=false;MEMO=new WeakMap();GCACHE.m=null;queueMicrotask(updNavBadge);
-  $('#pname').textContent=CUR()?S.settings.name:(S.settings.loginName||S.settings.name);const inApp=!!CUR();{const k=(inApp?1:0)+':'+LOGOV;const pl=$('#plogo');if(pl.dataset.k!==k){pl.dataset.k=k;pl.innerHTML=inApp?logoImg('pharmacy'):'';$('#ologo').innerHTML=inApp?logoImg('org','hdr-org'):''}}
+  $('#pname').textContent=CUR()?S.settings.name:(S.settings.loginName||S.settings.name);const inApp=!!CUR();{const k=(inApp?1:0)+':'+LOGOV;const pl=$('#plogo');if(pl.dataset.k!==k){pl.dataset.k=k;pl.innerHTML=inApp?uiLogo():'';$('#ologo').innerHTML=inApp?logoImg('org','hdr-org'):''}}
   const main=$('#main');const a=document.activeElement;
   /* keep focus in text fields across a re-render; never re-focus a dropdown (on iPhone/iPad that reopens its picker) */const fid=a&&a.id&&main.contains(a)&&a.tagName!=='SELECT'?a.id:null;let sel=null;
   try{if(fid&&a.selectionStart!=null)sel=[a.selectionStart,a.selectionEnd]}catch(e){}
