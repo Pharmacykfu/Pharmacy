@@ -2140,8 +2140,8 @@ function arcRep(btn){
 }
 /* ---------- tasks tab: assigned tasks and the weekly duty rosters (room for more recurring duties later) ---------- */
 const dm=x=>fmtDate(x);
-function dutyTable(){
-  const keys=Object.keys(DUTIES);const cur=weekStart(new Date());const rows=[];
+function dutyTable(only){
+  const keys=only||Object.keys(DUTIES);const cur=weekStart(new Date());const rows=[];
   for(let i=-1;i<7;i++){const d=new Date(cur+'T12:00:00');d.setDate(d.getDate()+i*7);const wk=dayKey(d);const e=new Date(d);e.setDate(e.getDate()+4);rows.push({wk,to:dayKey(e),cur:i===0})}
   const cell=(wk,k)=>{const u=dutyFor(wk,k);if(!u)return '<span class="muted">—</span>';const bz=dutyBusy(u,wk,k);const me=u===SESSION;
     return '<span style="'+(me?'font-weight:700;color:var(--brand)':'')+'">'+esc(shortName(u))+'</span>'+(bz?' <span class="badge warn" style="margin:0">'+esc(bz)+'</span>':'')+(((dutyDoc(k).weeks)||{})[wk]?'':' <span class="small muted">(تلقائي)</span>')};
@@ -2804,7 +2804,7 @@ const OOH_TIME='من 12 ظهراً إلى 8 مساءً';
 const oohDoc=y=>S.ooh&&S.ooh.get(String(y));
 const oohWeekStart=k=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()-d.getDay());return dayKey(d)};
 function oohWeeks(doc){const m=new Map();Object.keys(doc.days||{}).sort().forEach(k=>{const w=oohWeekStart(k);if(!m.has(w))m.set(w,[]);m.get(w).push(k)});return [...m.entries()]}
-const schedSubChips=()=>'<div class="chips" style="margin-bottom:6px">'+chipRow([['day','📅 جدول الدوام'],['ooh','🌙 الدوام المسائي'],['duty','🔁 المناوبات'],['calc','🧮 خارج الدوام']],ST.schedSub||'day','schedSub')+'</div>';
+const schedSubChips=()=>'<div class="chips" style="margin-bottom:6px">'+chipRow([['day','📅 جدول الدوام'],['ooh','🌙 الدوام المسائي'],['duty','🗂 الأعمال'],['calc','🧮 خارج الدوام']],ST.schedSub||'day','schedSub')+'</div>';
 /* calendar look (monthly grid, muted palette) for the after-hours roster */
 /* the app's report colours: teal brand, light teal group rows */
 const OOH_PAL=[['#0f766e','#ffffff'],['#2bb3a3','#ffffff'],['#c6e3de','#04211d'],['#16403a','#ffffff'],['#e9f1ef','#04211d'],['#5c8f88','#ffffff']];
@@ -2938,9 +2938,11 @@ function vSched(){
   if(ST.schedSub==='calc')return schedSubChips()+vOohCalc();
   /* weekly duty rosters (temperature, consumption import) live with the other schedules */
   if(ST.schedSub==='duty'){const mine=Object.keys(DUTIES).filter(k=>dutyFor(todayKey(),k)===SESSION).map(k=>DUTIES[k]);
-    return schedSubChips()+'<div class="sec-h"><h2>المناوبات الأسبوعية</h2>'+(canAssign()?'<button class="btn" data-act="dutyPlan">✏️ تعديل الجداول</button>':'')+'</div>'+
-     (mine.length?'<div class="note" style="margin-bottom:10px">مناوبتك هذا الأسبوع: <b>'+mine.map(esc).join('، ')+'</b></div>':'')+
-     '<div class="card" style="padding:8px">'+dutyTable()+'</div><p class="small muted">«تلقائي» = يكمل البرنامج التناوب مع تخطي الإجازات ومن عليه المناوبة الأخرى.</p>'}
+    return schedSubChips()+'<div class="sec-h"><h2>الأعمال</h2>'+(canAssign()?'<button class="btn" data-act="dutyPlan">✏️ تعديل التوزيع</button>':'')+'</div>'+
+     (mine.length?'<div class="note" style="margin-bottom:10px">أعمالك هذا الأسبوع: <b>'+mine.map(esc).join('، ')+'</b></div>':'')+
+     '<div class="sec"><div class="sec-h"><h2 style="font-size:16px">📆 الأعمال اليومية</h2><span class="small muted">كل يوم دوام طوال الأسبوع</span></div><div class="card" style="padding:8px">'+dutyTable(['temperature'])+'</div></div>'+
+     '<div class="sec"><div class="sec-h"><h2 style="font-size:16px">🗓 الأعمال الأسبوعية</h2><span class="small muted">مرة واحدة في الأسبوع</span></div><div class="card" style="padding:8px">'+dutyTable(['consumption'])+'</div></div>'+
+     '<p class="small muted">«تلقائي» = يكمل البرنامج التناوب مع تخطي الإجازات ومن عليه العمل الآخر.</p>'}
   if(!ST.schedView){ST.schedView='week';ST.schedWeek=weekStart(new Date());ST.schedMonth=todayKey().slice(0,7)}
   const days=schedDays(),cnt=schedCounts(days),staff=schedStaff(),mgr=isMgr();
   const empty=days.filter(k=>slotsFor(k).some(([s])=>s!=='ck3'&&!sv(schedDay(k),s).length)).length;
@@ -3346,7 +3348,7 @@ function renderNav(){
    (the page under an open window is redrawn once when it closes) */
 const IOSW=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let RQ=0,RPEND=false;function schedRender(){if(document.hidden||DRAG||LPW||!$('#modal').classList.contains('hidden')){RPEND=true;return}if(RQ)return;RQ=setTimeout(()=>{RQ=0;render()},IOSW?300:150)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&RPEND)schedRender()});
-function render(){if(DRAG){RPEND=true;return}const _t0=performance.now();try{render0()}finally{const ms=performance.now()-_t0;if(ms>250){try{const a=JSON.parse(localStorage.getItem('ph_perf')||'[]');a.unshift({tab:ST.tab+(ST.hrTab&&ST.tab==='hr'?'/'+ST.hrTab:'')+(ST.schedSub&&ST.tab==='sched'?'/'+ST.schedSub:''),ms:Math.round(ms),at:new Date().toISOString()});localStorage.setItem('ph_perf',JSON.stringify(a.slice(0,20)))}catch(e){}}}}
+function render(){if(DRAG){RPEND=true;return}const _t0=performance.now();try{render0()}finally{/* tab bars scroll sideways on phones: keep the open tab in view */try{document.querySelectorAll('#main .chips>.chip.on').forEach(c=>{const b=c.parentElement;if(b.scrollWidth>b.clientWidth+2){const r=c.getBoundingClientRect(),q=b.getBoundingClientRect();if(r.left<q.left||r.right>q.right)b.scrollLeft+=(r.left<q.left?r.left-q.left-12:r.right-q.right+12)}})}catch(e){}const ms=performance.now()-_t0;if(ms>250){try{const a=JSON.parse(localStorage.getItem('ph_perf')||'[]');a.unshift({tab:ST.tab+(ST.hrTab&&ST.tab==='hr'?'/'+ST.hrTab:'')+(ST.schedSub&&ST.tab==='sched'?'/'+ST.schedSub:''),ms:Math.round(ms),at:new Date().toISOString()});localStorage.setItem('ph_perf',JSON.stringify(a.slice(0,20)))}catch(e){}}}}
 function render0(){if(RQ){clearTimeout(RQ);RQ=0}RPEND=false;MEMO=new WeakMap();GCACHE.m=null;queueMicrotask(updNavBadge);
   $('#pname').textContent=CUR()?S.settings.name:(S.settings.loginName||S.settings.name);const inApp=!!CUR();{const k=(inApp?1:0)+':'+LOGOV;const pl=$('#plogo');if(pl.dataset.k!==k){pl.dataset.k=k;pl.innerHTML=inApp?logoImg('pharmacy'):'';$('#ologo').innerHTML=inApp?logoImg('org','hdr-org'):''}}
   const main=$('#main');const a=document.activeElement;
