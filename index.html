@@ -1218,7 +1218,7 @@ function repRisk(){const hi=items().filter(it=>!it.hidden&&it.hiAlert).sort((a,b
   sh=>{sh.querySelector('#rkpdf').onclick=e=>downloadPdf(rep,e.currentTarget)})}
 /* ===== patient satisfaction survey (QR): patients answer on survey.html with no sign-in; results read here ===== */
 const SV_Q=[['s1','سرعة الخدمة'],['s2','تعامل الصيدلي'],['s3','وضوح الشرح'],['s5','الرضا العام']],SV_A={y:'نعم',p:'جزئياً',n:'لا'};
-const SV_URL='https://pharmacykfu.github.io/pharmacy/survey.html',SV_QR={n:37,h:'fede442bfc10210ed06e816b4cbb747e36c5dbafbe162ec141313d07faaaaaafe0029189007f3c1aa98b07586e89abb4443edf583ceb6726f20e277f40273396bb488870fd753fdfd2c2f31bbc73aca693d64b19c18b86a613af2d520566dda57e9c0d0c80a09f7830513f2794f463d785f282e505f169db268954809312d8f81a2a62772efb004eb4ac43faa1ea2b7050fd1113bae77fffadd5fc2317aebc3bfb4b05f5ce781fe214b60f8'};
+const SV_URL='https://pharmacykfu.github.io/Pharmacy/survey.html',SV_QR={n:37,h:'fede442bfc10310ed06e816b4cbb746226c5dbaf9f162ec1453d3d07faaaaaafe0019289007f2c1aa98b075a6e89eaac543edf483ceb6727b402277f4237e396bbc88c70fd773fdfd2c2f31abc73aca6b3d64b09c00b86a713a32d52096efda57ebc4d0880a0995870513f1596f463d795f282e505f369db27894480930ad8b81a2b667f2efb005ef4ac43faa7ea2b7050fd1113bae77fffadd5fc2317aebd3bfb4b05f5ce781fe2b4b60f8'};
 const svDate=r=>String(r.at||r.d||'').slice(0,10);
 function svStats(P){const L=[...S.survey.values()].filter(r=>svDate(r).startsWith(P)).sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
   const avg={};SV_Q.forEach(([k])=>{const v=L.map(r=>+r[k]).filter(x=>x>=1&&x<=5);avg[k]=v.length?v.reduce((a,b)=>a+b,0)/v.length:0});
