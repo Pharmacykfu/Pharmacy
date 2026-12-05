@@ -1324,8 +1324,8 @@ function swPdf(id,b){const x=S.swap.get(id);if(!x)return;const rows=[];let n=0;
 const DR_URL='https://pharmacykfu.github.io/Pharmacy/doctors.html',DR_QR={n:37,h:'fe8646abfc133042d06e99e52cbb74e385c5dbae04922ec14d750d07faaaaaafe00173a5007f3f9b818d87566fcacbac0c388f0836af56a7b2f2a67f66eac596bb6ee8e8fd702bee12c2ff72f6f3a8e170824b09ed81e6a7898ffe522434d5bd7e9e17d0a0a85b5653d16705b5c8e0f781e2a7ef07e168892181f5849b2a1f7839292c812eff006726ac43fb67922b7058d8d113ba97757fadd53c5717aebd3c9b4b05adbd781fe637ae0f8'};
 /* controlled (narcotic/psychotropic) items are never shown to the public list, nor offered as alternatives */
 function drList(){return items().filter(it=>!it.hidden&&!it.controlled).map(it=>{const u=usableOf(it),g=genQty(it);const st=u>0?(u<=int(it.minQty)?'l':'y'):(g>0?'s':'n');
-  const al=u>0?'':genAlts(it).filter(x=>!x.hidden&&!x.controlled).slice(0,2).map(x=>itemLabel(x)).join(' / ');return [itemLabel(it),it.generic?genLabel(it):'',it.cat||'',st,al]})
-  .sort((a,b)=>String(a[2]).localeCompare(String(b[2]))||a[0].localeCompare(b[0]))}
+  const al=u>0?'':genAlts(it).filter(x=>!x.hidden&&!x.controlled).slice(0,2).map(x=>itemLabel(x)).join(' / ');return [itemLabel(it),it.generic?genLabel(it):'',((it.cat&&CAT_EN[it.cat])||'Other').replace(/^Others$/,'Other'),st,al]})
+  .sort((a,b)=>(a[2]==='Other')-(b[2]==='Other')||String(a[2]).localeCompare(String(b[2]))||a[0].localeCompare(b[0]))}
 let DRT=null,DRH=lsGet('dr_h')||'';
 function drSync(force){if(!window.FBCFG||mode!=='cloud'||!SESSION||!S.items.size)return;clearTimeout(DRT);DRT=setTimeout(async()=>{try{const j=JSON.stringify(drList());const h=j.length+':'+[...j].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,0);
   if(!force&&h===DRH)return;await db.doc('pub/avail').set({j,at:new Date().toISOString()});DRH=h;try{localStorage.setItem('dr_h',h);localStorage.setItem('dr_at',new Date().toISOString())}catch(e){}if(force)toast('تم تحديث قائمة الأطباء ✓')}catch(e){if(force)toast('تعذّر التحديث — تأكد من نشر القواعد الجديدة')}},force?0:20000)}
