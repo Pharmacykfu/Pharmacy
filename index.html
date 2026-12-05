@@ -3992,6 +3992,36 @@ function lbl1Modal(id){const it=S.items.get(id);if(!it)return;
     const L=[];for(let k=0;k<st-1;k++)L.push(null);for(let k=0;k<n;k++)L.push(it);
     downloadPdf({title:'ملصق - '+itemLabel(it),build:()=>lblPdf(L,{border:f.b.checked})},e.currentTarget)}})}
 /* ---- the pharmacy's dispensing label (ديباجة) for the label printer, 2.65 × 1.60 in, laid out like the Word label used before: university header, item, optional directions in Arabic and English, expiry ---- */
+/* directions in Arabic → English for the label: a small phrase dictionary (common pharmacy wording); words it does not know are reported so the pharmacist checks the English */
+const DOSE_NUM={'واحد':1,'واحده':1,'اثنين':2,'اثنتين':2,'ثلاث':3,'ثلاثه':3,'اربع':4,'اربعه':4,'خمس':5,'خمسه':5,'ست':6,'سته':6,'سبع':7,'سبعه':7,'ثمان':8,'ثمانيه':8,'عشر':10,'عشره':10,'اربعين':40};
+const DOSE_NW=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'];
+const dn=v=>{const n=/^\d+$/.test(v)?+v:DOSE_NUM[v]||0;return n};const dW=n=>DOSE_NW[n]||String(n);
+const DOSE_RX=[
+ [/^نصف حبه/,'Half tab'],[/^ربع حبه/,'Quarter tab'],[/^حبه ونصف/,'One and a half tabs'],[/^حبتين|^حبتان/,'Two tabs'],[/^(\d+|[^\s]+) (حبات|حبه)/,m=>dn(m[1])?dW(dn(m[1]))+' tab'+(dn(m[1])>1?'s':''):null],[/^حبه كامله/,'One full tab'],[/^حبه( واحده)?/,'One tab'],
+ [/^كبسولتين/,'Two caps'],[/^(\d+|[^\s]+) كبسولات/,m=>dn(m[1])?dW(dn(m[1]))+' caps':null],[/^كبسوله( واحده)?/,'One cap'],
+ [/^ملعقه صغيره/,'One teaspoon (5 ml)'],[/^ملعقه كبيره/,'One tablespoon (15 ml)'],[/^ملعقتين صغيرتين/,'Two teaspoons (10 ml)'],[/^ملعقتين/,'Two spoons'],[/^ملعقه/,'One spoon'],[/^(\d+(?:\.\d+)?) ?مل\b/,m=>m[1]+' ml'],
+ [/^(نقطتين|قطرتين)/,'Two drops'],[/^(\d+|[^\s]+) (نقاط|قطرات)/,m=>dn(m[1])?dW(dn(m[1]))+' drops':null],[/^(نقطه|قطره)( واحده)?/,'One drop'],
+ [/^بختين/,'Two puffs'],[/^(\d+|[^\s]+) بخات/,m=>dn(m[1])?dW(dn(m[1]))+' puffs':null],[/^بخه( واحده)?/,'One puff'],
+ [/^(ابره|حقنه)( واحده)?/,'One injection'],[/^كيس( واحد)?/,'One sachet'],[/^(لبوس|تحميله)( واحده)?/,'One suppository'],[/^لصقه( واحده)?/,'One patch'],
+ [/^(يدهن|دهان|ادهن)( طبقه رقيقه)?/,m=>'Apply'+(m[2]?' a thin layer':'')],[/^طبقه رقيقه/,'a thin layer'],
+ [/^(\d+) (وحده|وحدات)/,m=>m[1]+' units'],
+ [/^(مره واحده|مره) (يوميا|في اليوم|باليوم)/,'once daily'],[/^مرتين (يوميا|في اليوم|باليوم)/,'twice daily'],[/^(ثلاث|ثلاثه) مرات (يوميا|في اليوم|باليوم)?/,'three times daily'],[/^(اربع|اربعه) مرات (يوميا|في اليوم|باليوم)?/,'four times daily'],
+ [/^(\d+) مرات (يوميا|في اليوم|باليوم)/,m=>m[1]+' times daily'],[/^(\d+) مرات/,m=>m[1]+' times'],[/^مرتين/,'twice'],[/^(ثلاث|ثلاثه) مرات/,'three times'],[/^مره (اسبوعيا|في الاسبوع|بالاسبوع)/,'once weekly'],[/^مره (شهريا|في الشهر)/,'once monthly'],[/^مره/,'once'],
+ [/^كل (\d+|[^\s]+) (ساعات|ساعه)/,m=>dn(m[1])?'every '+dn(m[1])+' hours':null],[/^كل يوم/,'every day'],[/^يوم بعد يوم|^يوم ويوم لا/,'every other day'],[/^كل اسبوع/,'every week'],
+ [/^يوميا/,'daily'],[/^اسبوعيا/,'weekly'],[/^شهريا/,'monthly'],[/^(عند اللزوم|عند الحاجه)/,'as needed'],[/^صباحا ومساء/,'morning and evening'],[/^صباحا/,'in the morning'],[/^(مساء|مساءا|بالليل|ليلا)/,'at night'],[/^قبل النوم/,'at bedtime'],
+ [/^بعد (الاكل|الطعام|الوجبات?)/,'after meal'],[/^قبل (الاكل|الطعام|الوجبات?)/,'before meal'],[/^مع (الاكل|الطعام|الوجبات?)/,'with meal'],[/^(علي الريق|علي معده فارغه)/,'on an empty stomach'],
+ [/^بعد الفطور/,'after breakfast'],[/^قبل الفطور/,'before breakfast'],[/^بعد الغداء/,'after lunch'],[/^بعد العشاء/,'after dinner'],[/^قبل العشاء/,'before dinner'],[/^بنصف ساعه/,'by half an hour'],
+ [/^في كل عين/,'in each eye'],[/^في العين (اليمنى|اليمين)/,'in the right eye'],[/^في العين (اليسرى|اليسار)/,'in the left eye'],[/^في العين/,'in the eye'],[/^في كل اذن/,'in each ear'],[/^في الاذن/,'in the ear'],
+ [/^في كل فتحه (انف|من الانف)/,'in each nostril'],[/^في الانف/,'in the nose'],[/^تحت اللسان/,'under the tongue'],[/^(بالفم|عن طريق الفم)/,'by mouth'],[/^تحت الجلد/,'under the skin'],[/^(في العضل|بالعضل)/,'into the muscle'],
+ [/^علي (المنطقه|المكان) المصاب(ه)?/,'to the affected area'],[/^(شرجيا|في الشرج)/,'rectally'],[/^(مهبليا|في المهبل)/,'vaginally'],[/^بالاستنشاق/,'by inhalation'],
+ [/^لمده (\d+|[^\s]+) (ايام|يوم)/,m=>dn(m[1])?'for '+dn(m[1])+' days':null],[/^لمده اسبوع/,'for one week'],[/^لمده اسبوعين/,'for two weeks'],[/^لمده شهر/,'for one month'],[/^لمده شهرين/,'for two months'],[/^لمده (\d+|[^\s]+) (اشهر|شهور)/,m=>dn(m[1])?'for '+dn(m[1])+' months':null],
+ [/^(يرج|رج) (جيدا )?قبل (الاستعمال|الاستخدام)/,'shake well before use'],[/^يحفظ في الثلاجه/,'keep in the refrigerator'],[/^(مع كوب|مع كاس) ماء/,'with a glass of water'],[/^لا يمضغ/,'do not chew'],[/^يمضغ/,'chew'],[/^يذاب في الماء/,'dissolve in water'],
+ [/^(ثم|بعدها)/,'then'],[/^او/,'or'],[/^و/,'and']];
+function doseEn(ar){let s=String(ar||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[،,.:؛]/g,' ').replace(/\s+/g,' ').trim();
+  const out=[],miss=[];while(s){let hit=false;for(const [rx,en] of DOSE_RX){const m=s.match(rx);if(!m)continue;const v=typeof en==='function'?en(m):en;if(v==null)continue;
+      out.push(v);s=s.slice(m[0].length).trim();hit=true;break}
+    if(!hit){/* a joined "و" (وبعد ، وقبل): split it off */if(/^و\S/.test(s)){out.push('and');s=s.slice(1);continue}const w=s.split(' ')[0];miss.push(w);s=s.slice(w.length).trim()}}
+  let t=out.map((p,k)=>k&&/^(One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Half|Quarter|Apply)\b/.test(p)?p.charAt(0).toLowerCase()+p.slice(1):p).join(' ').replace(/\s+/g,' ').trim();if(t)t=t.charAt(0).toUpperCase()+t.slice(1);return {en:t,miss}}
 async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 30px "IBM Plex Sans Arabic"')}catch(e){}
   const W=795,H=480,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';
   const P=18,fit=(t,mw,sz,wt)=>{let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>14){z-=1;x.font=wt+' '+z+'px '+F}return z};
@@ -3999,11 +4029,12 @@ async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma
   const lg=LOGO.org?await loadImg(LOGO_U.org||LOGO.org):null;const ar=W-P;let side=lg?0:330;
   if(lg){const h=104,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,(W-w)/2,10,w,h);side=(W-w)/2-P-12}
   x.textBaseline='middle';x.direction='ltr';x.textAlign='left';['King Faisal University','Poly Clinic','Pharmacy Services'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,P,26+i*33)});
-  x.direction='rtl';x.textAlign='right';['جامعة الملك فيصل','مجمع العيادات الطبية','قسم الخدمات الصيدلية'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,ar,26+i*33)});
+  x.direction='rtl';x.textAlign='right';['جامعة الملك فيصل','مجمع العيادات الطبية','الخدمات الصيدلية'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,ar,26+i*33)});
   x.fillRect(P,124,W-2*P,3);
   /* item name */
-  const nm=o.name||itemLabel(it);x.direction='ltr';x.textAlign='center';const hasDose=!!(o.ar||o.en);let y=hasDose?172:205;
-  const z=fit(nm,W-2*P,hasDose?46:56,'800');x.fillText(nm,W/2,y);y+=z*.6+26;
+  const md=o.mode||'trade',gn=genLabel(it),tn=itemLabel(it);const two=md==='both'&&nmKey(gn)!==nmKey(tn);const nm=o.name||(md==='trade'?tn:gn);x.direction='ltr';x.textAlign='center';const hasDose=!!(o.ar||o.en);let y=hasDose?(two?166:172):(two?185:205);
+  const z=fit(nm,W-2*P,hasDose?(two?40:46):(two?48:56),'800');x.fillText(nm,W/2,y);y+=z*.6+(two?20:26);
+  if(two){const z2=fit(tn,W-2*P,hasDose?28:34,'600');x.fillText(tn,W/2,y-4);y+=z2+10}
   /* directions (optional) */
   if(o.ar){x.direction='rtl';x.textAlign='right';const t='الجرعة: '+o.ar;fit(t,W-2*P,34,'700');x.fillText(t,W-P,y);y+=50}
   if(o.en){x.direction='ltr';x.textAlign='left';x.font='800 34px '+F;const l='Dose: ';const lw=x.measureText(l).width;x.fillText(l,P,y);fit(o.en,W-2*P-lw,32,'600');x.fillText(o.en,P+lw,y);y+=50}
@@ -4011,12 +4042,19 @@ async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma
   if(o.exp){const e=String(o.exp).slice(0,7).replace('-','/');const by=H-62;x.direction='ltr';x.textAlign='left';x.font='800 30px '+F;x.fillText('EXP: '+e,P,by);x.direction='rtl';x.textAlign='right';x.font='800 30px '+F;x.fillText('تاريخ الانتهاء: '+e,W-P,by)}
   return c}
 function debModal(id){const it=S.items.get(id);if(!it)return;const bs=batches(it).filter(b=>b.q>0&&b.exp).sort((a,b)=>a.exp.localeCompare(b.exp));const nb=bs.find(b=>daysTo(b.exp)>=0)||bs[0];
-  openModal('<h3>🏷 ملصق — '+esc(itemLabel(it))+X+'</h3><form id="dbf" class="form">'+fld('الاسم على الملصق','name',itemLabel(it),'dir="ltr"','full')+
+  openModal('<h3>🏷 ملصق — '+esc(itemLabel(it))+X+'</h3><form id="dbf" class="form">'+'<div class="field full"><label>الاسم على الملصق</label><select class="input" name="mode"><option value="trade">التجاري فقط</option><option value="generic">العلمي فقط</option><option value="both">الاثنين (العلمي ثم التجاري)</option></select></div>'+fld('النص (يمكن تعديله)','name',itemLabel(it),'dir="ltr"','full')+
    '<div class="field full"><label>تاريخ الانتهاء</label><select class="input" name="exp">'+bs.map(b=>'<option value="'+b.exp+'" '+(b===nb?'selected':'')+'>'+b.exp.slice(0,7).replace('-','/')+' — تشغيلة '+esc(b.b||'—')+' ('+b.q+')</option>').join('')+'<option value="">بدون تاريخ</option></select></div>'+
    '<div class="full small muted" style="margin-top:4px">طريقة الاستخدام (اختياري — اتركها فارغة إن لم تحتجها)</div>'+
-   fld('بالعربي','ar',it.doseAr||'','placeholder="حبة أسبوعياً بعد الأكل" dir="rtl"','full')+fld('English','en',it.doseEn||'','placeholder="One tab weekly after meal" dir="ltr"','full')+
+   fld('بالعربي','ar',it.doseAr||'','placeholder="حبة أسبوعياً بعد الأكل" dir="rtl"','full')+fld('English — يُترجم تلقائياً من العربي، ويمكن تعديله','en',it.doseEn||'','placeholder="One tab weekly after meal" dir="ltr"','full')+'<div class="full small" id="dbtw"></div>'+
    (P('items')?'<label class="check full"><input type="checkbox" name="keep" checked> احفظ طريقة الاستخدام لهذا الصنف</label>':'')+'</form><div id="dbpv" style="margin-top:10px;text-align:center"></div><div class="foot"><button class="btn pri" id="dbgo">🖨 تنزيل PDF</button></div>',
-  sh=>{const f=sh.querySelector('#dbf');const get=()=>({name:f.elements.name.value.trim(),exp:f.elements.exp.value,ar:f.elements.ar.value.trim(),en:f.elements.en.value.trim()});
+  sh=>{const f=sh.querySelector('#dbf');const get=()=>({mode:f.elements.mode.value,name:f.elements.name.value.trim(),exp:f.elements.exp.value,ar:f.elements.ar.value.trim(),en:f.elements.en.value.trim()});
+    try{const m=lsGet('ph_lblmode');if(m)f.elements.mode.value=m}catch(e){}
+    const nameFor=m=>m==='trade'?itemLabel(it):genLabel(it);let autoName=nameFor(f.elements.mode.value);f.elements.name.value=autoName;
+    f.elements.mode.addEventListener('change',()=>{if(f.elements.name.value.trim()===autoName){autoName=nameFor(f.elements.mode.value);f.elements.name.value=autoName}try{localStorage.setItem('ph_lblmode',f.elements.mode.value)}catch(e){}});
+    let autoEn=it.doseAr&&it.doseEn&&doseEn(it.doseAr).en===it.doseEn?it.doseEn:(it.doseEn?null:'');
+    const tw=()=>{const r=doseEn(f.elements.ar.value);const cur=f.elements.en.value.trim();if(autoEn!==null&&(cur===''||cur===autoEn)){f.elements.en.value=r.en;autoEn=r.en}
+      sh.querySelector('#dbtw').innerHTML=f.elements.ar.value.trim()&&r.miss.length?'<span style="color:var(--warn)">⚠ كلمات لم تُترجم: '+esc(r.miss.join('، '))+' — راجع الإنجليزي أو اكتبه بنفسك</span>':''};
+    f.elements.ar.addEventListener('input',tw);f.elements.en.addEventListener('input',()=>{if(f.elements.en.value.trim()!==autoEn)autoEn=f.elements.en.value.trim()===''?'':null});
     let tm=null;const pv=()=>{clearTimeout(tm);tm=setTimeout(async()=>{const c=await debCanvas(it,get());c.style.cssText='width:100%;max-width:340px;border:1px solid var(--line);border-radius:8px;background:#fff';const b=sh.querySelector('#dbpv');b.innerHTML='';b.appendChild(c)},150)};
     f.oninput=pv;f.onchange=pv;pv();
     sh.querySelector('#dbgo').onclick=async e=>{const o=get();if(f.elements.keep&&f.elements.keep.checked&&(o.ar!==(it.doseAr||'')||o.en!==(it.doseEn||'')))safe(()=>upd('items',id,{doseAr:o.ar,doseEn:o.en}));
