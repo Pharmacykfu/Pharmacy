@@ -3898,7 +3898,7 @@ function itemView(id){
      (c.pregNote?'<div class="small" style="padding-top:4px">'+esc(c.pregNote)+'</div>':'')+
      (c.ref?'<div class="small muted" style="margin-top:6px">مرجعية حسب الإرشادات الأمريكية (للبالغين ما لم يُذكر) — تحقق من نشرة الدواء قبل الاعتماد.</div>':'')+'</div>'})()+
    '<div class="sec-h" style="margin-top:16px"><h2 style="font-size:15px">التشغيلات</h2></div>'+
-   (bs.length?'<table class="rc"><thead><tr><th>التشغيلة / الاسم التجاري</th><th>الانتهاء</th><th class="n">الكمية</th><th></th></tr></thead><tbody>'+bs.map((b,i)=>{const d=daysTo(b.exp);return '<tr><td>'+esc(b.b||'—')+(b.brand?'<div class="small muted" dir="auto">'+esc(b.brand)+'</div>':'')+'</td><td>'+fmtDate(b.exp)+(d<0?' <span class="badge danger">منتهي</span>':d<=S.settings.expiryDays?' <span class="badge warn">'+d+' يوم</span>':'')+'</td><td class="n">'+b.q+(packN(it)?'<div class="small muted">'+esc(packTxt(it,b.q))+'</div>':'')+'</td><td class="n">'+(P('stockOut')?'<button class="btn sm" data-bout="'+i+'">إخراج / نقل</button>':'')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="empty">لا يوجد رصيد</div>')+
+   (bs.length?'<table class="rc"><thead><tr><th>التشغيلة / الاسم التجاري</th><th>الانتهاء</th><th class="n">الكمية</th><th></th></tr></thead><tbody>'+bs.map((b,i)=>{const d=daysTo(b.exp);return '<tr><td>'+esc(b.b||'—')+(b.brand?'<div class="small muted" dir="auto">'+esc(b.brand)+'</div>':'')+'</td><td>'+fmtDate(b.exp)+(d<0?' <span class="badge danger">منتهي</span>':d<=S.settings.expiryDays?' <span class="badge warn">'+d+' يوم</span>':'')+'</td><td class="n">'+b.q+(packN(it)?'<div class="small muted">'+esc(packTxt(it,b.q))+'</div>':'')+'</td><td class="n">'+(P('stockOut')?'<button class="btn sm" data-bout="'+i+'">إخراج / نقل</button> <button class="btn sm" data-bfix="'+i+'" title="تصحيح رقم التشغيلة أو تاريخها">✏️</button>':'')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="empty">لا يوجد رصيد</div>')+
    '<div class="foot">'+(P('receive')?'<button class="btn pri" id="iv_r">استلام كمية</button>':'')+(P('stockOut')?'<button class="btn" id="iv_a">جرد / تسوية</button>':'')+(P('items')?'<button class="btn" id="iv_e">تعديل البيانات</button><button class="btn" id="iv_h">'+(it.hidden?'👁 إظهار في القائمة':'🚫 إخفاء من القائمة')+'</button>':'')+(isMgr()?'<span class="sp"></span><button class="btn" id="iv_m">🔀 دمج</button><button class="btn danger" id="iv_d">🗑 حذف</button>':'')+'</div>'+
    (it.hidden?'<p class="small muted" style="margin-top:6px">مخفي من قائمة الأصناف والنواقص والطلبات'+(it.hiddenWhy?' — السبب: '+esc(it.hiddenWhy):'')+'.</p>':'')+
    '<div class="sec-h" style="margin-top:16px"><h2 style="font-size:15px">آخر الحركات</h2></div>'+
@@ -3910,7 +3910,7 @@ function itemView(id){
     const q4=sh.querySelector('#iv_h');if(q4)q4.onclick=()=>itemHide(id);
     const q5=sh.querySelector('#iv_d');if(q5)q5.onclick=()=>itemDelete(id);
     const q6=sh.querySelector('#iv_m');if(q6)q6.onclick=()=>itemMerge(id);
-    sh.querySelectorAll('[data-bout]').forEach(b=>b.onclick=()=>batchOutModal(id,bs[+b.dataset.bout]));
+    sh.querySelectorAll('[data-bout]').forEach(b=>b.onclick=()=>batchOutModal(id,bs[+b.dataset.bout]));sh.querySelectorAll('[data-bfix]').forEach(b=>b.onclick=()=>batchFixModal(id,bs[+b.dataset.bfix]));
   });
 }
 
@@ -3950,6 +3950,17 @@ function receiveModal(mid){
     f.onsubmit=save;sh.querySelector('#rs').onclick=save;});
 }
 
+/* correct a batch's number or expiry: the quantity moves from the wrong batch to the right one (not counted as dispensing) */
+function batchFixModal(mid,b){const it=S.items.get(mid);if(!it||!b)return;
+  openModal('<h3>✏️ تصحيح التشغيلة'+X+'</h3><p class="muted small" style="margin-top:0">'+esc(itemLabel(it))+'</p>'+
+   '<div class="note small">الحالية: <b dir="ltr">'+esc(b.b||'—')+'</b> · تنتهي <b>'+fmtDate(b.exp)+'</b> · الكمية <b>'+b.q+'</b> '+esc(it.unit||'')+'</div>'+
+   '<form id="bff" class="form" style="margin-top:8px">'+fld('رقم التشغيلة الصحيح','nb',b.b,'dir="ltr"')+fld('تاريخ الانتهاء الصحيح *','ne',b.exp,'type="date" required')+
+   fld('الكمية المراد تصحيحها','nq',b.q,'type="number" min="1" max="'+b.q+'" step="1" inputmode="numeric" required')+fld('ملاحظة','nn','','placeholder="مثال: خطأ في الإدخال"','full')+'</form>'+
+   '<p class="small muted">لا يُحسب هذا التصحيح صرفاً ولا استلاماً، ويظهر في سجل الحركات «نقل تشغيلة».</p><div class="foot"><button class="btn pri" id="bfs">حفظ التصحيح</button><button class="btn" data-act="closeModal">إلغاء</button></div>',
+  sh=>{sh.querySelector('#bfs').onclick=async()=>{const f=sh.querySelector('#bff');if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));
+    const nb=String(d.nb||'').trim(),ne=d.ne,q=int(d.nq);if(q<1||q>b.q)return toast('الكمية غير صحيحة');if(nb===String(b.b||'')&&ne===b.exp)return toast('لم يتغير شيء');
+    const id=await recordMove('adjust',[{mid,name:itemLabel(it),unit:it.unit,qty:0,parts:[{b:b.b,exp:b.exp,q:-q},{b:nb,exp:ne,q,...(b.per?{per:b.per}:{})}]}],{reason:'نقل تشغيلة',note:('تصحيح التشغيلة: '+(b.b||'—')+' ('+fmtDate(b.exp)+') ← '+(nb||'—')+' ('+fmtDate(ne)+')'+(d.nn?' — '+String(d.nn).trim():''))});
+    if(id){closeModal();toast('تم تصحيح التشغيلة');itemView(mid)}}})}
 function batchOutModal(mid,b){
   const it=S.items.get(mid);if(!it||!b)return;
   const expired=daysTo(b.exp)<0;
