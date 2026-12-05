@@ -3605,7 +3605,7 @@ function vDash(){
   const alertCard=(title,cls,arr,sub,f)=>'<div class="card"><div class="alert-h"><span data-act="goInv" data-id="'+f+'" style="cursor:pointer">'+title+' <span class="badge '+cls+'">'+arr.length+'</span> <span style="color:var(--brand)">‹</span></span>'+(P('reports')&&arr.length?'<button class="btn sm" data-act="pdfList" data-id="'+f+'">PDF</button>':'')+'</div><div class="list">'+
     (arr.length?arr.slice(0,5).map(it=>'<div class="row" data-act="viewItem" data-id="'+esc(it.id)+'"><div class="main"><div class="t">'+esc(itemLabel(it))+'</div><div class="s">'+sub(it)+'</div></div></div>').join(''):'<div class="empty">لا يوجد</div>')+
     (arr.length>5?'<div class="row" data-act="goInv" data-id="'+f+'"><div class="main s" style="color:var(--brand)">عرض الكل ('+arr.length+')</div></div>':'')+'</div></div>';
-  const recent=[...S.moves.values()].filter(m=>!m.cancelled).sort((x,y)=>String(y.date).localeCompare(String(x.date))).slice(0,6);
+  /* recent moves are no longer listed on home */
   const B=[['stats','<div class="grid stats">'+statGo('الأصناف المتوفرة',items().filter(x=>qtyOf(x)>0).length,'instock')+statGo('أصناف منخفضة',low.length,'low')+statGo('قريبة الانتهاء',soon.length,'soon')+statGo('بها تشغيلة منتهية',expired.length,'expired')+'</div>'],['today',vToday()],...dashInsights(),['tasks',vTasks()],['sg',TODAY_SG],
    ['expired',alertCard('تشغيلات منتهية','danger',expired,it=>'كمية منتهية: '+expiredQty(it)+' '+esc(it.unit||''),'expired')],
    ['soon',alertCard('قريبة الانتهاء','warn',soon,it=>{const b=soonBatches(it)[0];return 'تنتهي '+fmtDate(b.exp)+' · '+b.q+' '+esc(it.unit||'')},'soon')],
@@ -3613,7 +3613,8 @@ function vDash(){
    ...(()=>{const sd=slowData(90);const ord=a=>a.slice().sort((x,y)=>slowRisk(y)-slowRisk(x));const sub=r=>(slowRisk(r)?'<span style="color:var(--danger)">قد ينتهي قبل صرفه · </span>':'')+'الرصيد '+r.q+' '+esc(r.it.unit||'')+(r.last?' · آخر صرف قبل '+Math.floor((Date.now()-r.last)/864e5)+' يوم':' · لم يُسجَّل صرف')+(r.cover!=null?' · يكفي ~'+Math.round(r.cover/30)+' شهر':'');
        const dead=ord(sd.dead),slow=ord(sd.slow);const by=new Map([...dead,...slow].map(r=>[r.it.id,r]));
        return [['dead',alertCard('أصناف راكدة','danger',dead.map(r=>r.it),it=>sub(by.get(it.id)),'dead')],['slow',alertCard('أصناف بطيئة الحركة','warn',slow.map(r=>r.it),it=>sub(by.get(it.id)),'slow')]]})(),
-   ['recent',(P('log')?'<div class="sec"><div class="sec-h"><h2>آخر الحركات</h2><button class="btn ghost sm" data-act="tab" data-id="log">عرض السجل</button></div><div class="card"><div class="list">'+(recent.length?recent.map(m=>{const t=MT[m.type]||{l:m.type,c:''};const its2=Array.isArray(m.items)?m.items:[];return '<div class="row" data-act="viewMove" data-id="'+esc(m.id)+'"><div class="main"><div class="t" style="font-weight:500"><span class="badge '+t.c+'" style="margin:0;margin-inline-end:6px">'+t.l+'</span>'+esc(its2.map(i=>i.name).join('، '))+'</div><div class="s">'+fmtDT(m.date)+(m.by?' · '+esc(m.by):'')+'</div></div></div>'}).join(''):'<div class="empty">لا توجد حركات بعد</div>')+'</div></div></div>':'')]];
+   /* «آخر الحركات» removed from home: it is in التقارير ← سجل الحركات */
+   ];
   return dashLayout(B)
 }
 
