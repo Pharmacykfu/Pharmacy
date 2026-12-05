@@ -31,6 +31,15 @@
   --warn:#f3b55a;--warn-bg:#3a2a10;--danger:#ff8a7d;--danger-bg:#3d1a16;--ok:#6ad79a;--ok-bg:#12321f;
   --shadow:none;
 }}
+/* ---- look «ج»: each section has its own colour tile; softer cards ---- */
+.nav .ni{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--t);color:var(--c);flex:none;transition:background .15s,color .15s}
+.nav .ni svg{width:18px!important;height:18px!important}
+.nav button.on .ni{background:var(--c);color:#fff}
+.nav button.on{color:var(--ink);font-weight:700}
+@media (max-width:899px){.nav .ni{width:30px;height:28px;border-radius:9px}.nav .ni svg{width:17px!important;height:17px!important}}
+:root{--r:18px;--shadow:0 2px 6px rgba(20,40,60,.05),0 6px 18px rgba(20,40,60,.06)}
+.card{border-color:transparent}
+@media (prefers-color-scheme:dark){.card{border-color:var(--line)}}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
@@ -3362,9 +3371,10 @@ function visibleTabs(){if(!CUR())return [];return TABS.filter(t=>!t[2]||(t[2]===
 function vRepTab(){const subs=[...(P('reports')?[['rep','📊 التقارير']]:[]),...(P('log')?[['log','📜 سجل الحركات']]:[])];if(!subs.length)return '';const k=subs.some(x=>x[0]===ST.repSub)?ST.repSub:subs[0][0];
   const body=k==='log'?vLog().replace('<div class="sec-h"><h2>سجل الحركات</h2></div>',''):vRep().replace('<div class="sec-h"><h2>التقارير</h2></div>','');
   return '<div class="sec-h"><h2>التقارير</h2></div>'+(subs.length>1?'<div class="chips" style="padding-top:0;margin-bottom:8px">'+chipRow(subs,k,'repSub')+'</div>':'')+body}
+const NAVC={dash:'#2563eb',inv:'#c2410c',rep:'#15803d',sched:'#7c3aed',tasks:'#be185d',forms:'#0e7490',hr:'#a16207',users:'#475569'};
 function renderNav(){
   $('#nav').innerHTML='<div class="brand">'+(LOGO.pharmacy?logoImg('pharmacy'):'<div class="logo">✚</div>')+'<span>إدارة الصيدلية</span></div>'+
-    visibleTabs().map(([k,l])=>'<button data-act="tab" data-id="'+k+'" class="'+(ST.tab===k?'on':'')+'">'+IC[k]+'<span>'+l+'</span></button>').join('');
+    visibleTabs().map(([k,l])=>{const c=NAVC[k]||'#0f766e';return '<button data-act="tab" data-id="'+k+'" class="'+(ST.tab===k?'on':'')+'"><span class="ni" style="--c:'+c+';--t:'+c+'22">'+IC[k]+'</span><span>'+l+'</span></button>'}).join('');
 }
 /* data-driven refreshes: coalesced for 150 ms, and held back while a window is open or the app is in the background
    (the page under an open window is redrawn once when it closes) */
