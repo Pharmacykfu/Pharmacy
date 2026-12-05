@@ -3995,11 +3995,11 @@ function lbl1Modal(id){const it=S.items.get(id);if(!it)return;
 async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 30px "IBM Plex Sans Arabic"')}catch(e){}
   const W=795,H=480,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';
   const P=18,fit=(t,mw,sz,wt)=>{let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>14){z-=1;x.font=wt+' '+z+'px '+F}return z};
-  /* header: English on the left, Arabic and the university logo on the right */
-  const lg=LOGO.org?await loadImg(LOGO_U.org||LOGO.org):null;let ar=W-P;
-  if(lg){const h=104,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,W-P-w,8,w,h);ar=W-P-w-10}
-  x.textBaseline='middle';x.direction='ltr';x.textAlign='left';['King Faisal University','Poly Clinic','Pharmacy Services'].forEach((t,i)=>{fit(t,330,27,'700');x.fillText(t,P,26+i*33)});
-  x.direction='rtl';x.textAlign='right';['جامعة الملك فيصل','مجمع العيادات الطبية','قسم الخدمات الصيدلية'].forEach((t,i)=>{fit(t,ar-360,27,'700');x.fillText(t,ar,26+i*33)});
+  /* header: English on the left, the university logo in the middle, Arabic on the right */
+  const lg=LOGO.org?await loadImg(LOGO_U.org||LOGO.org):null;const ar=W-P;let side=lg?0:330;
+  if(lg){const h=104,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,(W-w)/2,10,w,h);side=(W-w)/2-P-12}
+  x.textBaseline='middle';x.direction='ltr';x.textAlign='left';['King Faisal University','Poly Clinic','Pharmacy Services'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,P,26+i*33)});
+  x.direction='rtl';x.textAlign='right';['جامعة الملك فيصل','مجمع العيادات الطبية','قسم الخدمات الصيدلية'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,ar,26+i*33)});
   x.fillRect(P,124,W-2*P,3);
   /* item name */
   const nm=o.name||itemLabel(it);x.direction='ltr';x.textAlign='center';const hasDose=!!(o.ar||o.en);let y=hasDose?172:205;
