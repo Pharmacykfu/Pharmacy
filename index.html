@@ -1247,20 +1247,20 @@ function svPdf(P,btn){const T=svStats(P),n=T.L.length,pc=k=>n?Math.round(T.av[k]
 function svQrDraw(x,X0,Y0,S,Q){Q=Q||SV_QR;const n=Q.n,h=Q.h,m=S/(n+8);x.fillStyle='#fff';x.fillRect(X0,Y0,S,S);x.fillStyle='#000';
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){const i=r*n+c;if((parseInt(h[i>>2],16)>>(3-(i&3)))&1)x.fillRect(Math.floor(X0+(c+4)*m),Math.floor(Y0+(r+4)*m),Math.ceil(m),Math.ceil(m))}}
 async function svPosterCanvas(PT){PT=PT||{};const F='"Cairo","IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 40px "IBM Plex Sans Arabic"')}catch(e){}
-  const W=1654,H=2339,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';x.textAlign='center';
+  /* drawn at 2× (400 dpi on A4) for sharp print; iPhone/iPad allow up to ~16.7 million pixels per canvas */const W=1654,H=2339,K=2,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';x.textAlign='center';
   const [ph,org]=await Promise.all([LOGO.pharmacy?loadImg(LOGO.pharmacy):null,LOGO.org?loadImg(LOGO.org):null]);
   const fitI=(im,cx,cy,mw,mh)=>{if(!im)return;const k=Math.min(mw/im.width,mh/im.height);x.drawImage(im,cx-im.width*k/2,cy-im.height*k/2,im.width*k,im.height*k)};
   fitI(ph,W-330,190,360,230);fitI(org,330,190,360,230);
-  x.fillStyle='#0f766e';x.fillRect(120,350,W-240,6);
-  const T=(t,y,sz,wt,col,en)=>{x.direction=en?'ltr':'rtl';x.font=wt+' '+sz+'px '+(en?'"Segoe UI",Helvetica,Arial,sans-serif':F);x.fillStyle=col||'#0f172a';x.fillText(t,W/2,y)};
-  T(PT.h1||'رأيك يهمنا',500,112,'800','#0f766e');T(PT.h1e||'Your Opinion Matters',588,60,'700','#0f766e',1);
-  T(PT.h2||'قيّم خدمة الصيدلية في أقل من دقيقة',678,50,'600');T(PT.h2e||'Rate our pharmacy service in less than a minute',738,38,'400','#334155',1);
-  const S=880,X0=(W-S)/2,Y0=820;x.strokeStyle='#0f766e';x.lineWidth=10;x.beginPath();x.roundRect?x.roundRect(X0-30,Y0-30,S+60,S+60,48):x.rect(X0-30,Y0-30,S+60,S+60);x.stroke();svQrDraw(x,X0,Y0,S,PT.qr);
-  T('📷  امسح الرمز بكاميرا الجوال',1840,56,'700','#0f766e');T('Scan the code with your phone camera',1904,40,'600','#0f766e',1);
-  T(PT.h3||'بدون اسم — لا نطلب أي بيانات شخصية',1985,40,'500','#475569');T(PT.h3e||'Anonymous — no personal data required',2035,32,'400','#64748b',1);
-  x.fillStyle='#e2f3f1';x.fillRect(0,H-190,W,190);T('صيدلية مجمع العيادات الطبية — جامعة الملك فيصل',H-112,44,'700','#0f766e');T('Pharmacy · Poly Clinic · King Faisal University',H-55,32,'600','#0f766e',1);
+  x.fillStyle='#0a5c55';x.fillRect(120,350,W-240,7);
+  const T=(t,y,sz,wt,col,en)=>{if(!t)return;x.direction=en?'ltr':'rtl';x.font=wt+' '+sz+'px '+(en?'"Segoe UI",Helvetica,Arial,sans-serif':F);x.fillStyle=col||'#0f172a';x.fillText(t,W/2,y)};
+  const TL='#0a5c55',dy=PT.h2===''?70:0;T(PT.h1??'رأيك يهمنا',510+dy,112,'800',TL);T(PT.h1e??'Your Opinion Matters',598+dy+(dy?10:0),60,'700',TL,1);
+  T(PT.h2??'قيّم خدمة الصيدلية في أقل من دقيقة',678,50,'700','#000');T(PT.h2e??'Rate our pharmacy service in less than a minute',738,38,'500','#111',1);
+  const S=880,X0=(W-S)/2,Y0=820;x.strokeStyle=TL;x.lineWidth=12;x.beginPath();x.roundRect?x.roundRect(X0-30,Y0-30,S+60,S+60,48):x.rect(X0-30,Y0-30,S+60,S+60);x.stroke();svQrDraw(x,X0,Y0,S,PT.qr);
+  T('📷  امسح الرمز بكاميرا الجوال',1840,56,'800',TL);T('Scan the code with your phone camera',1904,40,'700',TL,1);
+  T(PT.h3??'بدون اسم — لا نطلب أي بيانات شخصية',1985,40,'600','#222');T(PT.h3e??'Anonymous — no personal data required',2035,32,'500','#333',1);
+  x.fillStyle=TL;x.fillRect(0,H-190,W,190);T('صيدلية مجمع العيادات الطبية — جامعة الملك فيصل',H-112,44,'800','#fff');T('Pharmacy · Poly Clinic · King Faisal University',H-55,32,'700','#fff',1);
   return c}
-async function svPoster(){downloadPdf({title:'ملصق استبيان رضا المراجعين',build:async()=>{const c=await svPosterCanvas();const b=atob(c.toDataURL('image/jpeg',.95).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return pdfFromJpegs([{u:u8,w:c.width,h:c.height,tx:[]}])}})}
+async function svPoster(){downloadPdf({title:'ملصق استبيان رضا المراجعين',build:async()=>{const c=await svPosterCanvas();const b=atob(c.toDataURL('image/jpeg',1).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return pdfFromJpegs([{u:u8,w:c.width,h:c.height,tx:[]}])}})}
 /* ===== shift swap requests: the employee asks, the colleague agrees, the manager approves and the schedule changes by itself ===== */
 const SW_ST={wait_b:['بانتظار موافقة الزميل','warn'],wait_m:['بانتظار اعتماد المدير','brand'],done:['معتمد ومطبّق','ok'],no_b:['رفضه الزميل','danger'],no_m:['رفضه المدير','danger'],cancel:['ملغى','']};
 const SW_K={ooh:'🌙 الدوام المسائي',day:'📅 يوم كامل'};
@@ -1334,7 +1334,7 @@ function drModal(){const L=drList(),c=k=>L.filter(x=>k==='n'?(x[3]==='n'||x[3]==
    '<div class="card" style="padding:12px;text-align:center"><div dir="ltr" style="font-weight:700;word-break:break-all">'+DR_URL+'</div><div class="small muted" style="margin-top:6px">'+L.length+' صنف متوفر في القائمة'+(at?' · آخر رفع '+fmtDate(at.slice(0,10))+' '+at.slice(11,16):'')+'</div></div>'+
    '<div class="foot" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn pri" data-act="drPoster">🔳 ملصق QR</button><button class="btn" id="drcp">📋 نسخ الرابط</button><button class="btn" data-act="drNow">🔄 تحديث الآن</button><a class="btn" style="text-decoration:none" href="'+DR_URL+'" target="_blank" rel="noopener">👁 فتح الصفحة</a></div>',
   sh=>{sh.querySelector('#drcp').onclick=async()=>{try{await navigator.clipboard.writeText(DR_URL);toast('تم نسخ الرابط ✓')}catch(e){toast(DR_URL)}}})}
-async function drPoster(){downloadPdf({title:'ملصق قائمة الأدوية المتوفرة للأطباء',build:async()=>{const c=await svPosterCanvas({qr:DR_QR,h1:'الأدوية المتوفرة',h1e:'Drug Availability',h2:'للأطباء: اعرف المتوفر في الصيدلية قبل الوصف',h2e:'For physicians: check what is in stock before prescribing',h3:'تتحدث تلقائياً من نظام الصيدلية — بدون كميات',h3e:'Updated automatically — no quantities shown'});const b=atob(c.toDataURL('image/jpeg',.95).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return pdfFromJpegs([{u:u8,w:c.width,h:c.height,tx:[]}])}})}
+async function drPoster(){downloadPdf({title:'ملصق قائمة الأدوية المتوفرة للأطباء',build:async()=>{const c=await svPosterCanvas({qr:DR_QR,h1:'الأدوية المتوفرة',h1e:'Available Medications',h2:'',h2e:'',h3:'تتحدث تلقائياً من نظام الصيدلية',h3e:'Updated automatically from the pharmacy system'});const b=atob(c.toDataURL('image/jpeg',1).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return pdfFromJpegs([{u:u8,w:c.width,h:c.height,tx:[]}])}})}
 /* first-time help: suggest items by active ingredient (high-alert) and same ingredient in different strengths (LASA) */
 function riskSuggest(showRej){if(!isMgr()){toast('للمدير فقط');return}const all=items().filter(it=>!it.hidden);
   const rj=S.hrcfg.get('riskRej')||{};const rH=new Set(showRej?[]:rj.hi||[]),rL=new Set(showRej?[]:rj.lg||[]);const nRej=(rj.hi||[]).length+(rj.lg||[]).length;
