@@ -2589,7 +2589,7 @@ let OEVBG=null;
 async function oevCanvas(d){const F='"Cairo","IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 30px "Cairo"')}catch(e){}
   if(!OEVBG)OEVBG=await loadImg('forms/eval-official.jpg');if(!OEVBG)throw new Error('bg');
   const c=document.createElement('canvas');c.width=OEVBG.naturalWidth;c.height=OEVBG.naturalHeight;const x=c.getContext('2d');x.drawImage(OEVBG,0,0);
-  const K=c.width/1820;x.fillStyle='#0b3a8c';x.direction='rtl';x.textBaseline='middle';
+  const K=c.width/1820;x.fillStyle='#000';x.direction='rtl';x.textBaseline='middle';
   const T=(t,cx,cy,sz,mw,al)=>{t=String(t||'').replace(/[0-9]/g,n=>'٠١٢٣٤٥٦٧٨٩'[n]);if(!t)return;let z=sz;x.font='700 '+(z*K)+'px '+F;const w=x.measureText(t).width/K;if(mw&&w>mw){z=z*mw/w;x.font='700 '+(z*K)+'px '+F}x.textAlign=al||'center';x.fillText(t,cx*K,cy*K)};
   const I=d.info||{},dt=v=>v?fmtDate(v):'';
   [['org',1484],['center',1122],['dept',806],['region',517],['city',261]].forEach(([k,cx],j)=>T(I[k],cx,433,24,[400,305,305,255,240][j]));
