@@ -1241,11 +1241,11 @@ function slowModal(){
     sh.querySelector('#slpdf').onclick=e=>downloadPdf(slowRep(),e.currentTarget)});
 }
 function slowRep(){
-  const d=slowData(ST.slowDays||90);const row=r=>[itemLabel(r.it),String(r.q)+' '+(r.it.unit||''),r.last?fmtDate(new Date(r.last).toISOString()):'لم يُسجَّل',r.cover!=null?'~'+Math.round(r.cover/30)+' شهر':'—',r.exp?fmtDate(r.exp):'—',slowRisk(r)?'قد ينتهي قبل صرفه':''];
+  const d=slowData(ST.slowDays||90);let n=0;const row=r=>[String(++n),itemLabel(r.it),String(r.q)+' '+(r.it.unit||''),r.last?fmtDate(new Date(r.last).toISOString()):'لم يُسجَّل',r.cover!=null?'~'+Math.round(r.cover/30)+' شهر':'—',r.exp?fmtDate(r.exp):'—',slowRisk(r)?'قد ينتهي قبل صرفه':''];
   const rows=[];if(d.dead.length){rows.push({group:'📦 راكد — بدون صرف '+(ST.slowDays||90)+' يوماً',count:d.dead.length});d.dead.forEach(r=>rows.push(row(r)))}
-  if(d.slow.length){rows.push({group:'🐢 بطيء الحركة — الرصيد يكفي أكثر من سنة',count:d.slow.length});d.slow.forEach(r=>rows.push(row(r)))}
+  if(d.slow.length){n=0;rows.push({group:'🐢 بطيء الحركة — الرصيد يكفي أكثر من سنة',count:d.slow.length});d.slow.forEach(r=>rows.push(row(r)))}
   return {title:'تقرير الأصناف الراكدة وبطيئة الحركة',sub:'بدون صرف خلال '+(ST.slowDays||90)+' يوماً',meta:[['راكد',String(d.dead.length)],['بطيء الحركة',String(d.slow.length)],['قد ينتهي قبل صرفه',String([...d.dead,...d.slow].filter(slowRisk).length)]],
-    head:['الصنف','الرصيد','آخر صرف','يكفي لمدة','أقرب انتهاء','ملاحظة'],widths:[.32,.12,.14,.12,.14,.16],rows,noCount:true,headAlign:'center',align:(ri,ci)=>ci===0?'right':'center',
+    head:['#','الصنف','الرصيد','آخر صرف','يكفي لمدة','أقرب انتهاء','ملاحظة'],widths:[.05,.3,.11,.13,.11,.14,.16],rows,noCount:true,headAlign:'center',align:(ri,ci)=>ci===1?'right':'center',
     notice:d.histDays<(ST.slowDays||90)?'*سجل الحركات يغطي '+d.histDays+' يوماً فقط — قد يظهر بعض الأصناف راكداً لعدم تسجيل صرفها.':'',sign:['رئيس القسم']};
 }
 
@@ -4524,7 +4524,7 @@ async function renderPdf(rep){
   const rf=()=>font((rep.rowFont||[])[0]||20,(rep.rowFont||[])[1]||500);rf();
   let zi=0;
   rep.rows.forEach((r,ri)=>{
-    if(r&&!Array.isArray(r)&&r.group){const gh=44;if(y+gh+40>PH-M-FOOT)newPage(false,true);else y+=ri?8:0;ctx.fillStyle='#c6e3de';ctx.fillRect(M,y,CW,gh);font(21,700);txt(r.group+(r.count!=null?'  ('+r.count+')':''),R-12,y+30,'right','#053a35');if(r.en&&!EN){ctx.save();ctx.direction='ltr';font(20,700);txt(r.en,M+12,y+30,'left','#053a35');ctx.restore()}y+=gh;zi=0;return}
+    if(r&&!Array.isArray(r)&&r.group){const gh=44;if(y+gh+40>PH-M-FOOT)newPage(false,true);else y+=ri?8:0;ctx.fillStyle='#c6e3de';ctx.fillRect(M,y,CW,gh);font(21,700);txt(r.group+(r.count!=null?'  ·  '+r.count+' صنف':''),R-12,y+30,'right','#053a35');if(r.en&&!EN){ctx.save();ctx.direction='ltr';font(20,700);txt(r.en,M+12,y+30,'left','#053a35');ctx.restore()}y+=gh;zi=0;return}
     zi++;rf();const LHr=rep.lineH||27;const lines=r.map((cell,i)=>wrap(cell,widths[i]*CW-20));const h=Math.max(...lines.map(l=>l.length))*LHr+18;
     if(y+h>PH-M-FOOT){newPage(false,true);rf()}
     if(zi%2===0){ctx.fillStyle='#e9f1ef';ctx.fillRect(M,y,CW,h)}
