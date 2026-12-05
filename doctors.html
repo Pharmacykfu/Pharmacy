@@ -62,7 +62,7 @@ function load(){if(!fs){list.innerHTML='<div class="em">تعذّر الاتصا�
   fs.doc('pub/avail').get().then(g=>{if(!g.exists){list.innerHTML='<div class="em">القائمة غير متاحة حالياً</div>';document.getElementById('upd').textContent='';return}
     const d=g.data();try{L=JSON.parse(d.j||'[]')}catch(e){L=[]}
     const t=d.at?new Date(d.at):null;document.getElementById('upd').textContent=t&&!isNaN(t)?'آخر تحديث: '+t.toLocaleString('ar-SA-u-nu-latn-ca-gregory',{dateStyle:'medium',timeStyle:'short'}):'';
-    chips();draw()}).catch(()=>{list.innerHTML='<div class="em">تعذّر التحميل — حاول لاحقاً</div>'});
+    chips();draw()}).catch(e=>{list.innerHTML='<div class="em">تعذّر التحميل — حاول لاحقاً<br><span style="font-size:11px" dir="ltr">'+esc(e&&e.code||e&&e.message||'')+'</span></div>';document.getElementById('upd').textContent=''});
   fs.doc('settings/logos').get().then(g=>{if(g.exists)logos(g.data())}).catch(()=>{})}
 load();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 })();
