@@ -44,6 +44,7 @@
 .hdr .ulogo img{height:46px;max-width:96px;object-fit:contain}.nav .brand .ulogo img{width:auto;height:34px;max-width:64px;object-fit:contain;border-radius:0}
 @media (prefers-color-scheme:dark){.ulogo{background:#eef6f4;padding:5px 7px;box-shadow:0 0 0 1px rgba(255,255,255,.06)}.hdr .ulogo img{height:38px}.nav .brand .ulogo img{height:28px}}
 @media (max-width:599px){.hdr .ulogo img{height:38px}}
+.calgrid.calbig{grid-template-columns:repeat(3,1fr)!important;gap:6px}.calgrid.calbig button{padding:12px 0;font-size:15px}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
@@ -2624,13 +2625,27 @@ let DPQ=0;new MutationObserver(ms=>{let rm=false;for(const m of ms){if(m.removed
   if(rm&&!DPQ)DPQ=setTimeout(()=>{DPQ=0;document.querySelectorAll('body>.dpp').forEach(p=>{if(p._w&&!p._w.isConnected)p.remove()})},300)}).observe(document.body||document.documentElement,{childList:true,subtree:true});
 /* small month calendar drawn by the program itself: English digits, Sunday first, Friday/Saturday shaded */
 const CAL_WD=['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
-function calPop(box,val,onPick,ym,lim){lim=lim||{};const t=todayKey();ym=ym||(val||t).slice(0,7);const [y,m]=ym.split('-').map(Number);const first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),lead=first.getDay();
-  let cells='';for(let i=0;i<lead;i++)cells+='<span></span>';
-  for(let d=1;d<=n;d++){const k=y+'-'+pad(m)+'-'+pad(d),wd=(lead+d-1)%7;const off=(lim.min&&k<lim.min)||(lim.max&&k>lim.max);cells+='<button type="button" data-pk="'+k+'" class="'+(k===val?'sel ':'')+(k===t?'tdy ':'')+(wd>=5?'we':'')+'"'+(off?' disabled':'')+'>'+d+'</button>'}
-  const mv=dm=>{const z=new Date(y,m-1+dm,1);return z.getFullYear()+'-'+pad(z.getMonth()+1)};
-  box.innerHTML='<div class="calhd"><button type="button" data-nav="'+mv(-1)+'">›</button><b>'+MONTHS_AR[m-1]+' '+y+'</b><button type="button" data-nav="'+mv(1)+'">‹</button></div><div class="calgrid">'+CAL_WD.map(w=>'<i>'+w+'</i>').join('')+cells+'</div><div class="calft"><button type="button" data-pk="'+t+'">اليوم</button><button type="button" data-pk="">مسح</button><button type="button" data-close="1">إغلاق</button></div>';
+function calPop(box,val,onPick,ym,lim,view){lim=lim||{};const t=todayKey();ym=ym||(val||t).slice(0,7);const [y,m]=ym.split('-').map(Number);
+  const ft='<div class="calft"><button type="button" data-pk="'+t+'">اليوم</button><button type="button" data-pk="">مسح</button></div>';
+  /* tap the title: pick the year, then the month, then the day */
+  if(view==='y'){const y0=y-4;let c='';for(let i=0;i<12;i++){const yy=y0+i;c+='<button type="button" data-yy="'+yy+'" class="'+(yy===y?'sel ':'')+(String(yy)===t.slice(0,4)?'tdy':'')+'">'+yy+'</button>'}
+    box.innerHTML='<div class="calhd"><button type="button" data-yn="'+(y-12)+'">›</button><b>'+y0+' – '+(y0+11)+'</b><button type="button" data-yn="'+(y+12)+'">‹</button></div><div class="calgrid calbig">'+c+'</div>'+ft}
+  else if(view==='m'){let c='';for(let i=1;i<=12;i++){const k=y+'-'+pad(i);c+='<button type="button" data-ym="'+k+'" class="'+(k===(val||'').slice(0,7)?'sel ':'')+(k===t.slice(0,7)?'tdy':'')+'">'+MONTHS_AR[i-1]+'</button>'}
+    box.innerHTML='<div class="calhd"><button type="button" data-mn="'+(y-1)+'">›</button><b data-vy="1" style="cursor:pointer">'+y+' ▾</b><button type="button" data-mn="'+(y+1)+'">‹</button></div><div class="calgrid calbig">'+c+'</div>'+ft}
+  else{const first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),lead=first.getDay();
+    let cells='';for(let i=0;i<lead;i++)cells+='<span></span>';
+    for(let d=1;d<=n;d++){const k=y+'-'+pad(m)+'-'+pad(d),wd=(lead+d-1)%7;const off=(lim.min&&k<lim.min)||(lim.max&&k>lim.max);cells+='<button type="button" data-pk="'+k+'" class="'+(k===val?'sel ':'')+(k===t?'tdy ':'')+(wd>=5?'we':'')+'"'+(off?' disabled':'')+'>'+d+'</button>'}
+    const mv=dm=>{const z=new Date(y,m-1+dm,1);return z.getFullYear()+'-'+pad(z.getMonth()+1)};
+    box.innerHTML='<div class="calhd"><button type="button" data-nav="'+mv(-1)+'">›</button><b data-vm="1" style="cursor:pointer;padding:4px 10px;border-radius:8px;background:var(--soft)">'+MONTHS_AR[m-1]+' '+y+' ▾</b><button type="button" data-nav="'+mv(1)+'">‹</button></div><div class="calgrid">'+CAL_WD.map(w=>'<i>'+w+'</i>').join('')+cells+'</div>'+ft}
   box.classList.add('open');
-  box.onclick=e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;if(b.dataset.nav)return calPop(box,val,onPick,b.dataset.nav,lim);if(b.dataset.close){box.classList.remove('open');return}if(b.dataset.pk!=null){box.classList.remove('open');onPick(b.dataset.pk)}}}
+  box.onclick=e=>{e.stopPropagation();const h=e.target.closest('[data-vm],[data-vy]');if(h){if(h.dataset.vm)return calPop(box,val,onPick,ym,lim,'m');return calPop(box,val,onPick,ym,lim,'y')}
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.nav)return calPop(box,val,onPick,b.dataset.nav,lim);
+    if(b.dataset.yn)return calPop(box,val,onPick,b.dataset.yn+'-'+pad(m),lim,'y');
+    if(b.dataset.yy)return calPop(box,val,onPick,b.dataset.yy+'-'+pad(m),lim,'m');
+    if(b.dataset.mn)return calPop(box,val,onPick,b.dataset.mn+'-'+pad(m),lim,'m');
+    if(b.dataset.ym)return calPop(box,val,onPick,b.dataset.ym,lim);
+    if(b.dataset.pk!=null){box.classList.remove('open');onPick(b.dataset.pk)}}}
 /* "2026/9/27", "2026-09-27", "27/9/2026" → 2026-09-27 */
 function thxParse(t){t=String(t||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[-.\s]/g,'/');let m=t.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/),y,mo,d;if(m){y=+m[1];mo=+m[2];d=+m[3]}else if((m=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))){y=+m[3];mo=+m[2];d=+m[1]}else return '';
   const k=y+'-'+pad(mo)+'-'+pad(d);const dt=new Date(k+'T12:00:00');return dt.getFullYear()===y&&dt.getMonth()+1===mo&&dt.getDate()===d?k:''}
