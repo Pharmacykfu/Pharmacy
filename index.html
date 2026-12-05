@@ -1258,7 +1258,7 @@ async function svPosterCanvas(){const F='"Cairo","IBM Plex Sans Arabic","Segoe U
   const S=880,X0=(W-S)/2,Y0=820;x.strokeStyle='#0f766e';x.lineWidth=10;x.beginPath();x.roundRect?x.roundRect(X0-30,Y0-30,S+60,S+60,48):x.rect(X0-30,Y0-30,S+60,S+60);x.stroke();svQrDraw(x,X0,Y0,S);
   T('📷  امسح الرمز بكاميرا الجوال',1840,56,'700','#0f766e');T('Scan the code with your phone camera',1904,40,'600','#0f766e',1);
   T('بدون اسم — لا نطلب أي بيانات شخصية',1985,40,'500','#475569');T('Anonymous — no personal data required',2035,32,'400','#64748b',1);
-  x.fillStyle='#e2f3f1';x.fillRect(0,H-190,W,190);T('صيدلية مجمع العيادات الطبية — جامعة الملك فيصل',H-112,44,'700','#0f766e');T('Pharmacy · Medical Clinics Complex · King Faisal University',H-55,32,'600','#0f766e',1);
+  x.fillStyle='#e2f3f1';x.fillRect(0,H-190,W,190);T('صيدلية مجمع العيادات الطبية — جامعة الملك فيصل',H-112,44,'700','#0f766e');T('Pharmacy · Poly Clinic · King Faisal University',H-55,32,'600','#0f766e',1);
   return c}
 async function svPoster(){downloadPdf({title:'ملصق استبيان رضا المراجعين',build:async()=>{const c=await svPosterCanvas();const b=atob(c.toDataURL('image/jpeg',.95).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return pdfFromJpegs([{u:u8,w:c.width,h:c.height,tx:[]}])}})}
 /* first-time help: suggest items by active ingredient (high-alert) and same ingredient in different strengths (LASA) */
