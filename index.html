@@ -2938,10 +2938,10 @@ function vSched(){
   if(ST.schedSub==='calc')return schedSubChips()+vOohCalc();
   /* weekly duty rosters (temperature, consumption import) live with the other schedules */
   if(ST.schedSub==='duty'){const mine=Object.keys(DUTIES).filter(k=>dutyFor(todayKey(),k)===SESSION).map(k=>DUTIES[k]);
-    return schedSubChips()+'<div class="sec-h"><h2>الأعمال</h2>'+(canAssign()?'<button class="btn" data-act="dutyPlan">✏️ تعديل التوزيع</button>':'')+'</div>'+
+    const w=ST.dutyK==='weekly';
+    return schedSubChips()+'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><div class="chips" style="padding-top:0;margin:0">'+chipRow([['daily','📆 اليومية'],['weekly','🗓 الأسبوعية']],w?'weekly':'daily','dutyK')+'</div>'+(canAssign()?'<button class="btn sm" data-act="dutyPlan">✏️ تعديل التوزيع</button>':'')+'</div>'+
      (mine.length?'<div class="note" style="margin-bottom:10px">أعمالك هذا الأسبوع: <b>'+mine.map(esc).join('، ')+'</b></div>':'')+
-     (()=>{const w=ST.dutyK==='weekly';return '<div class="chips" style="padding-top:0;margin-bottom:8px">'+chipRow([['daily','📆 الأعمال اليومية'],['weekly','🗓 الأعمال الأسبوعية']],w?'weekly':'daily','dutyK')+'</div>'+
-       '<p class="small muted" style="margin:0 0 8px">'+(w?'مرة واحدة في الأسبوع':'كل يوم دوام طوال الأسبوع')+'</p><div class="card" style="padding:8px">'+dutyTable([w?'consumption':'temperature'])+'</div>'})()+
+     '<p class="small muted" style="margin:0 0 8px">'+(w?'مرة واحدة في الأسبوع':'كل يوم دوام طوال الأسبوع')+'</p><div class="card" style="padding:8px">'+dutyTable([w?'consumption':'temperature'])+'</div>'+
      '<p class="small muted">«تلقائي» = يكمل البرنامج التناوب مع تخطي الإجازات ومن عليه العمل الآخر.</p>'}
   if(!ST.schedView){ST.schedView='week';ST.schedWeek=weekStart(new Date());ST.schedMonth=todayKey().slice(0,7)}
   const days=schedDays(),cnt=schedCounts(days),staff=schedStaff(),mgr=isMgr();
