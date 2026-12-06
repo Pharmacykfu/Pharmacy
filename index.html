@@ -4418,19 +4418,21 @@ async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma
   const P=18,fit=(t,mw,sz,wt)=>{let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>14){z-=1;x.font=wt+' '+z+'px '+F}return z};
   /* header: English on the left, the university logo in the middle, Arabic on the right */
   const lg=LOGO.org?await loadImg(LOGO_U.org||LOGO.org):null;const ar=W-P;let side=lg?0:330;
-  if(lg){const h=112,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(debInk(lg),(W-w)/2,6,w,h);side=(W-w)/2-P-12}
-  x.textBaseline='middle';x.direction='ltr';x.textAlign='left';['King Faisal University','Poly Clinic','Pharmacy Services'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,P,26+i*33)});
-  x.direction='rtl';x.textAlign='right';['جامعة الملك فيصل','مجمع العيادات الطبية','الخدمات الصيدلية'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,ar,26+i*33)});
-  x.fillRect(P,124,W-2*P,3);
+  if(lg){const h=112,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(debInk(lg),(W-w)/2,10,w,h);side=(W-w)/2-P-12}
+  x.textBaseline='middle';x.direction='ltr';x.textAlign='left';['King Faisal University','Poly Clinic','Pharmacy Services'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,P,30+i*33)});
+  x.direction='rtl';x.textAlign='right';['جامعة الملك فيصل','مجمع العيادات الطبية','الخدمات الصيدلية'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,ar,30+i*33)});
+  x.fillRect(P,127,W-2*P,4);
   /* item name */
-  const md=o.mode||'trade',gn=genLabel(it),tn=itemLabel(it);const two=md==='both'&&nmKey(gn)!==nmKey(tn);const nm=o.name||(md==='trade'?tn:gn);x.direction='ltr';x.textAlign='center';const hasDose=!!(o.ar||o.en);let y=hasDose?(two?166:172):(two?185:205);
-  const z=fit(nm,W-2*P,hasDose?(two?40:46):(two?48:56),'800');x.fillText(nm,W/2,y);y+=z*.6+(two?24:26);
-  if(two){const z2=fit(tn,W-2*P,hasDose?38:44,'700');x.fillText(tn,W/2,y);y+=z2+10}
+  const md=o.mode||'trade',gn=genLabel(it),tn=itemLabel(it);const two=md==='both'&&nmKey(gn)!==nmKey(tn);const nm=o.name||(md==='trade'?tn:gn);x.direction='ltr';x.textAlign='center';const hasDose=!!(o.ar||o.en);let y=hasDose?(two?168:174):(two?190:215);
+  const z=fit(nm,W-2*P,hasDose?(two?50:58):(two?58:66),'800');x.fillText(nm,W/2,y);y+=z*.6+(two?22:26);
+  if(two){const z2=fit(tn,W-2*P,hasDose?46:54,'800');x.fillText(tn,W/2,y);y+=z2+6}
   /* directions (optional) */
-  if(o.ar){x.direction='rtl';x.textAlign='right';const t='الجرعة: '+o.ar;fit(t,W-2*P,34,'700');x.fillText(t,W-P,y);y+=50}
-  if(o.en){x.direction='ltr';x.textAlign='left';x.font='800 34px '+F;const l='Dose: ';const lw=x.measureText(l).width;x.fillText(l,P,y);fit(o.en,W-2*P-lw,32,'600');x.fillText(o.en,P+lw,y);y+=50}
+  if(o.ar){x.direction='rtl';x.textAlign='right';const t='الجرعة: '+o.ar;fit(t,W-2*P,40,'800');x.fillText(t,W-P,y);y+=50}
+  if(o.en){x.direction='ltr';x.textAlign='left';x.font='800 38px '+F;const l='Dose: ';const lw=x.measureText(l).width;x.fillText(l,P,y);fit(o.en,W-2*P-lw,38,'700');x.fillText(o.en,P+lw,y);y+=50}
   /* expiry */
-  if(o.exp){const e=String(o.exp).slice(0,7).replace('-','/');const by=H-62;x.direction='ltr';x.textAlign='left';x.font='800 30px '+F;x.fillText('EXP: '+e,P,by);x.direction='rtl';x.textAlign='right';x.font='800 30px '+F;x.fillText('تاريخ الانتهاء: '+e,W-P,by)}
+  if(o.exp){const e=String(o.exp).slice(0,7).replace('-','/');const by=H-46;x.direction='ltr';x.textAlign='left';x.font='800 36px '+F;x.fillText('EXP: '+e,P,by);x.direction='rtl';x.textAlign='right';x.font='800 36px '+F;x.fillText('تاريخ الانتهاء: '+e,W-P,by)}
+  /* the label printer has no grey: soft anti-aliased edges came out faint, so every pixel is made solid black or white (edges lean to black, which also thickens the strokes) */
+  try{const d=x.getImageData(0,0,c.width,c.height),q=d.data;for(let i=0;i<q.length;i+=4){const v=(0.299*q[i]+0.587*q[i+1]+0.114*q[i+2])<200?0:255;q[i]=q[i+1]=q[i+2]=v;q[i+3]=255}x.putImageData(d,0,0)}catch(e){}
   return c}
 function debModal(id){const it=S.items.get(id);if(!it)return;const bs=batches(it).filter(b=>b.q>0&&b.exp).sort((a,b)=>a.exp.localeCompare(b.exp));const nb=bs.find(b=>daysTo(b.exp)>=0)||bs[0];
   openModal('<h3>🏷 ملصق — '+esc(itemLabel(it))+X+'</h3><form id="dbf" class="form">'+'<div class="field full"><label>الاسم على الملصق</label><input type="hidden" name="mode" value="both"><div class="chips" id="dbmd" style="flex-wrap:wrap">'+[['both','الاثنين معاً'],['trade','التجاري فقط'],['generic','العلمي فقط']].map(([k,l])=>'<button type="button" class="chip'+(k==='both'?' on':'')+'" data-md="'+k+'">'+l+'</button>').join('')+'</div></div>'+fld('النص (يمكن تعديله)','name',itemLabel(it),'dir="ltr"','full')+
