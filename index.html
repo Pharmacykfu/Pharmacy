@@ -4404,19 +4404,22 @@ function doseEn(ar){let s=String(ar||'').replace(/[ً-ْـ]/g,'').replace(/[أإ
       out.push(v);s=s.slice(m[0].length).trim();hit=true;break}
     if(!hit){/* a joined "و" (وبعد ، وقبل): split it off */if(/^و\S/.test(s)){out.push('and');s=s.slice(1);continue}const w=s.split(' ')[0];miss.push(w);s=s.slice(w.length).trim()}}
   let t=out.map((p,k)=>k&&/^(One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Half|Quarter|Apply)\b/.test(p)?p.charAt(0).toLowerCase()+p.slice(1):p).join(' ').replace(/\s+/g,' ').trim();if(t)t=t.charAt(0).toUpperCase()+t.slice(1);return {en:t,miss}}
+/* the label printer prints in black only, so a coloured or grey logo comes out as faint dots: turn it into solid black on white first */
+function debInk(im){try{const s=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),W=Math.round(im.naturalWidth*s),H=Math.round(im.naturalHeight*s),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H),p=d.data;
+  for(let i=0;i<p.length;i+=4){const a=p[i+3]/255,l=(0.299*p[i]+0.587*p[i+1]+0.114*p[i+2])*a+255*(1-a),v=l<190?0:255;p[i]=p[i+1]=p[i+2]=v;p[i+3]=255}x.putImageData(d,0,0);return c}catch(e){return im}}
 async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 30px "IBM Plex Sans Arabic"')}catch(e){}
   /* drawn at 4× (about 1200 dpi) so text and logo stay crisp on the printer and on screen; layout numbers stay in the 300-dpi grid */const W=795,H=480,K=o.preview?2:4,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';
   const P=18,fit=(t,mw,sz,wt)=>{let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>14){z-=1;x.font=wt+' '+z+'px '+F}return z};
   /* header: English on the left, the university logo in the middle, Arabic on the right */
   const lg=LOGO.org?await loadImg(LOGO_U.org||LOGO.org):null;const ar=W-P;let side=lg?0:330;
-  if(lg){const h=104,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,(W-w)/2,10,w,h);side=(W-w)/2-P-12}
+  if(lg){const h=112,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(debInk(lg),(W-w)/2,6,w,h);side=(W-w)/2-P-12}
   x.textBaseline='middle';x.direction='ltr';x.textAlign='left';['King Faisal University','Poly Clinic','Pharmacy Services'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,P,26+i*33)});
   x.direction='rtl';x.textAlign='right';['جامعة الملك فيصل','مجمع العيادات الطبية','الخدمات الصيدلية'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,ar,26+i*33)});
   x.fillRect(P,124,W-2*P,3);
   /* item name */
   const md=o.mode||'trade',gn=genLabel(it),tn=itemLabel(it);const two=md==='both'&&nmKey(gn)!==nmKey(tn);const nm=o.name||(md==='trade'?tn:gn);x.direction='ltr';x.textAlign='center';const hasDose=!!(o.ar||o.en);let y=hasDose?(two?166:172):(two?185:205);
-  const z=fit(nm,W-2*P,hasDose?(two?40:46):(two?48:56),'800');x.fillText(nm,W/2,y);y+=z*.6+(two?20:26);
-  if(two){const z2=fit(tn,W-2*P,hasDose?28:34,'600');x.fillText(tn,W/2,y-4);y+=z2+10}
+  const z=fit(nm,W-2*P,hasDose?(two?40:46):(two?48:56),'800');x.fillText(nm,W/2,y);y+=z*.6+(two?24:26);
+  if(two){const z2=fit(tn,W-2*P,hasDose?38:44,'700');x.fillText(tn,W/2,y);y+=z2+10}
   /* directions (optional) */
   if(o.ar){x.direction='rtl';x.textAlign='right';const t='الجرعة: '+o.ar;fit(t,W-2*P,34,'700');x.fillText(t,W-P,y);y+=50}
   if(o.en){x.direction='ltr';x.textAlign='left';x.font='800 34px '+F;const l='Dose: ';const lw=x.measureText(l).width;x.fillText(l,P,y);fit(o.en,W-2*P-lw,32,'600');x.fillText(o.en,P+lw,y);y+=50}
