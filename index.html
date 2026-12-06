@@ -971,10 +971,11 @@ const IC={
  hr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.5"/><path d="M5.5 17a3.5 3.5 0 0 1 7 0M14 9h4M14 13h4"/></svg>',
  tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg>',
  forms:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg>',
+ calc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.4" stroke-linecap="round"/></svg>',
  pol:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 7h8M8 10.5h6"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
 };
-const TABS=[['dash','الرئيسية',null],['inv','الأصناف',null],['rep','التقارير','replog'],['sched','الجدول',null],['tasks','المهام',null],['forms','النماذج',null],['pol','السياسات',null],['hr','الموظفون','hr'],['users','المستخدمون','mgr']];
+const TABS=[['dash','الرئيسية',null],['inv','الأصناف',null],['rep','التقارير','replog'],['sched','الجدول',null],['tasks','المهام',null],['forms','النماذج',null],['calc','الحاسبة',null],['pol','السياسات',null],['hr','الموظفون','hr'],['users','المستخدمون','mgr']];
 const FORMS=['أقراص','كبسولات','شراب','معلق','حقن','كريم / مرهم','قطرة','بخاخ','تحاميل','لصقات','محلول','أكياس','مستلزم طبي','أخرى'];
 const UNITS=['علبة','قلم','بخاخ','شريط','حبة','قارورة','أمبولة','فيال','أنبوبة','عبوة','كيس','قطعة'];
 /* category order everywhere: alphabetical, then «أخرى», then medical supplies, then uncategorised */
@@ -1684,8 +1685,10 @@ function pedEdit(){const d=PED.find(x=>x.id===ST.pedD)||PED[0],r0=d.regs.find(x=
 async function pedApprove(){const d=PED.find(x=>x.id===ST.pedD)||PED[0],r0=d.regs.find(x=>x.id===ST.pedR)||d.regs[0],r=pedReg(d,r0);
   askConfirm('اعتماد أرقام «'+d.n+' — '+r.l+'» بعد مراجعتها مع المرجع؟ يظهر اسمك كمعتمِد.','اعتماد',async()=>{const c=pedCfg();if(await safe(()=>put('hrcfg','ped',{...c,ok:{...(c.ok||{}),[d.id+'.'+r0.id]:{by:SESSION,at:new Date().toISOString(),sig:pedSig(r)}}}))){toast('تم الاعتماد ✓');render()}})}
 document.addEventListener('change',e=>{const t=e.target;if(!t)return;if(t.id==='pedw'||t.id==='pedb'||t.id==='pedco'){ST[t.id==='pedw'?'pedW':t.id==='pedb'?'pedB':'pedCo']=t.value;render()}else if(t.id==='pedc'){ST.pedC=t.value;render()}});
-const polChips=()=>'<div class="chips" style="margin-bottom:6px">'+chipRow([['pol','📜 السياسات'],['ref','📚 المراجع'],['ped','👶 جرعات الأطفال']],ST.polSub||'pol','polSub')+'</div>';
-function vPol(){if(ST.polSub==='ref')return polChips()+vRefs();if(ST.polSub==='ped')return polChips()+vPed();const q=(ST.polQ||'').trim().toLowerCase();const L=POL.filter(([n,a,e])=>!q||(n+' '+a+' '+e).toLowerCase().includes(q));
+const polChips=()=>'<div class="chips" style="margin-bottom:6px">'+chipRow([['pol','📜 السياسات'],['ref','📚 المراجع']],ST.polSub||'pol','polSub')+'</div>';
+/* calculators tab: pediatric doses now, room for more tools later */
+function vCalc(){return vPed()}
+function vPol(){if(ST.polSub==='ref')return polChips()+vRefs();const q=(ST.polQ||'').trim().toLowerCase();const L=POL.filter(([n,a,e])=>!q||(n+' '+a+' '+e).toLowerCase().includes(q));
   return polChips()+'<div class="sec-h"><h2>السياسات والإجراءات</h2></div><p class="small muted" style="margin:-4px 0 10px">ترجمة عربية لسياسات وزارة الصحة المنطبقة على مجمع العيادات الطبية — '+POL.length+' سياسة. اضغط على السياسة لفتحها PDF.</p>'+
    '<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap"><input class="input" id="polq" placeholder="ابحث برقم السياسة أو اسمها" value="'+esc(ST.polQ||'')+'" style="flex:1;min-width:180px"><a class="btn" style="text-decoration:none" href="policies/all.pdf" target="_blank" rel="noopener">📘 الدليل كاملاً</a></div>'+
    '<div class="card"><div class="list">'+(L.length?L.map(([n,a,e])=>'<a class="row" data-polk="'+esc((n+' '+a+' '+e).toLowerCase())+'" style="text-decoration:none;color:inherit" href="policies/'+n+'.pdf" target="_blank" rel="noopener"><div style="flex:none;width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-weight:800;margin-inline-end:10px">'+n+'</div><div class="main"><div class="t" style="white-space:normal">'+esc(a)+'</div><div class="s" dir="ltr" style="text-align:right">'+esc(e)+'</div></div><div class="end">📄</div></a>').join(''):'<div class="empty">لا توجد نتائج</div>')+'</div></div>'}
@@ -4088,7 +4091,7 @@ function visibleTabs(){if(!CUR())return [];return TABS.filter(t=>!t[2]||(t[2]===
 function vRepTab(){const subs=[...(P('reports')?[['rep','📊 التقارير']]:[]),...(P('log')?[['log','📜 سجل الحركات']]:[])];if(!subs.length)return '';const k=subs.some(x=>x[0]===ST.repSub)?ST.repSub:subs[0][0];
   const body=k==='log'?vLog().replace('<div class="sec-h"><h2>سجل الحركات</h2></div>',''):vRep().replace('<div class="sec-h"><h2>التقارير</h2></div>','');
   return '<div class="sec-h"><h2>التقارير</h2></div>'+(subs.length>1?'<div class="chips" style="padding-top:0;margin-bottom:8px">'+chipRow(subs,k,'repSub')+'</div>':'')+body}
-const NAVC={dash:'#2563eb',inv:'#c2410c',rep:'#15803d',sched:'#7c3aed',tasks:'#be185d',forms:'#0e7490',pol:'#0f766e',hr:'#a16207',users:'#475569'};
+const NAVC={dash:'#2563eb',inv:'#c2410c',rep:'#15803d',sched:'#7c3aed',tasks:'#be185d',forms:'#0e7490',calc:'#dc2626',pol:'#0f766e',hr:'#a16207',users:'#475569'};
 function renderNav(){
   $('#nav').innerHTML='<div class="brand">'+(LOGO.pharmacy?uiLogo():'<div class="logo">✚</div>')+'<span>إدارة الصيدلية</span></div>'+
     visibleTabs().filter(t=>t[0]!=='users').map(([k,l])=>{const c=NAVC[k]||'#0f766e';return '<button data-act="tab" data-id="'+k+'" class="'+(ST.tab===k?'on':'')+'"><span class="ni" style="--c:'+c+';--t:'+c+'22">'+IC[k]+'</span><span>'+l+'</span></button>'}).join('');
@@ -4167,7 +4170,7 @@ function render0(){if(RQ){clearTimeout(RQ);RQ=0}RPEND=false;MEMO=new WeakMap();G
   const db=$('#dirbtn');if(db)db.style.display=CUR()?'':'none';const ub=$('#userbtn');const ca=CUR();if(ub){ub.style.display=ca?'':'none';ub.textContent=ca?(ca.displayName||ca.username):''}
   const ready=!(mode==='loading'||(cloudish&&!authReady()));
   const keepLogin=!ca&&ready&&document.getElementById(accounts().length?'loginf':'setupf');
-  if(!keepLogin)main.innerHTML=!ready?'<div class="card empty">جارٍ تحميل البيانات…</div>':!ca?vLogin():(cloudish&&!loadedOnce)?'<div class="card empty">جارٍ تحميل البيانات…</div>':({dash:vDash,disp:vDisp,inv:vInv,log:()=>{ST.tab='rep';ST.repSub='log';return vRepTab()},rep:vRepTab,sched:vSched,tasks:vTasksTab,forms:vForms,pol:vPol,hr:vHR,users:vUsers})[ST.tab]();
+  if(!keepLogin)main.innerHTML=!ready?'<div class="card empty">جارٍ تحميل البيانات…</div>':!ca?vLogin():(cloudish&&!loadedOnce)?'<div class="card empty">جارٍ تحميل البيانات…</div>':({dash:vDash,disp:vDisp,inv:vInv,log:()=>{ST.tab='rep';ST.repSub='log';return vRepTab()},rep:vRepTab,sched:vSched,tasks:vTasksTab,forms:vForms,calc:vCalc,pol:vPol,hr:vHR,users:vUsers})[ST.tab]();
   if(keepLogin){const h=document.getElementById('lghead');if(h)h.innerHTML=loginHeadInner()}
   if(!ca&&ready)mountLogin();
   if(fid){const n=document.getElementById(fid);if(n){n.focus();if(sel)try{n.setSelectionRange(sel[0],sel[1])}catch(e){}}}
