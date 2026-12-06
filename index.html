@@ -1117,7 +1117,8 @@ const FORM_TOK={'أقراص':['TAB',/\b(TABS?|TABLETS?|LOZENGES?|CAPLETS?|DRAGEE
 const ANY_FORM=/\b(TABS?|TABLETS?|CAPS?|CAPSULES?|SYRUP|SUSP|SUSPENSION|INJ|INJECTION|PEN|DROPS?|SPRAY|INHALER|EVOHALER|SUPP|PATCH(ES)?|SOLUTION|SACHETS?|CREAM|OINT|OINTMENT|GEL|LOZENGES?)\s*$/i;
 function fullName(base,it){let t=String(base||'').trim();if(!t)return '';const up=t.toUpperCase();
   const st=String(it.strength||'').trim();if(st&&!/^none$/i.test(st)&&!/\d/.test(t)){const m=t.match(ANY_FORM);t=m?t.slice(0,m.index).trim()+' '+st+' '+m[0].trim():t+' '+st}
-  const ft=FORM_TOK[it.form||''];if(ft&&!ft[1].test(up))t+=' '+ft[0];return t}
+  /* the form word comes from the trade name when it has one (ADOLIN … GEL → GEL), otherwise the form's default word (e.g. CREAM for «كريم / مرهم») */
+  const ft=FORM_TOK[it.form||''];if(ft&&!ft[1].test(up)){const m=String(it.name||'').toUpperCase().match(ft[1]);t+=' '+(m?m[1]||m[0]:ft[0])}return t}
 const itemLabel=it=>fullName(it.name,it);
 /* items kept in a small unit but packed in boxes (e.g. 5 pens per box): show boxes + remainder */
 const packN=it=>{const n=+(it&&it.pack);return n>1?n:0};
