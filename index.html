@@ -4777,6 +4777,7 @@ function receiveModal(mid){
    fld('الكمية *','q','','type="number" min="1" step="1" inputmode="numeric" required')+fld('تاريخ الانتهاء *','exp','','type="date" required')+
    fld('رقم التشغيلة','b','')+fld('رقم مستند الاستلام','docNo','')+
    fld('الجهة الموردة','source',S.settings.source,'','full')+fld('ملاحظات','note','','','full')+
+   '<div class="field full"><label>📎 ملف الاستلام <span class="small muted">(PDF أو صورة، اختياري)</span></label><input class="input" type="file" name="att" accept="application/pdf,image/*"></div>'+
    '</form><div class="foot"><button class="btn pri" id="rs">تسجيل الاستلام</button></div>',
   sh=>{const f=sh.querySelector('#rf');
     const sorted=its.slice().sort((x,y)=>String(x.generic||x.name).localeCompare(String(y.generic||y.name)));
@@ -4798,7 +4799,8 @@ function receiveModal(mid){
     const save=async e=>{e&&e.preventDefault();if(!sel.value){toast('اختر الصنف من القائمة');srch.focus();return}if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));const it=S.items.get(d.mid);if(!it)return;const q=int(d.q);if(q<=0)return;
       if(daysTo(d.exp)<0){toast('تاريخ الانتهاء في الماضي');return}
       sh.querySelector('#rs').disabled=true;
-      const id=await recordMove('receive',[{mid:it.id,name:itemLabel(it),unit:it.unit,qty:q,parts:[{b:d.b.trim(),exp:d.exp,q,...(d.brand.trim()?{brand:d.brand.trim()}:{}),...(isTab(it)&&int(d.per)>0?{per:int(d.per)}:{})}]}],{source:d.source.trim(),docNo:d.docNo.trim(),brand:d.brand.trim(),note:d.note.trim()});
+      let att=null;const af=f.elements.att.files[0];if(af){try{const r=await arcUpload(af);att={fileId:r.fileId,name:af.name,type:r.fileType}}catch(x){sh.querySelector('#rs').disabled=false;toast(x&&x.message==='big'?'الملف أكبر من 10 ميجابايت':'تعذّر رفع الملف');return}}
+      const id=await recordMove('receive',[{mid:it.id,name:itemLabel(it),unit:it.unit,qty:q,parts:[{b:d.b.trim(),exp:d.exp,q,...(d.brand.trim()?{brand:d.brand.trim()}:{}),...(isTab(it)&&int(d.per)>0?{per:int(d.per)}:{})}]}],{source:d.source.trim(),docNo:d.docNo.trim(),brand:d.brand.trim(),note:d.note.trim(),...(att?{att}:{})});
       if(id){closeModal();toast('تم استلام '+qtyU(it,q))}else sh.querySelector('#rs').disabled=false};
     f.onsubmit=save;sh.querySelector('#rs').onclick=save;});
 }
@@ -4867,8 +4869,9 @@ function moveView(id,fresh){
   openModal('<h3>'+(fresh?'تم الصرف ✓':'سند '+t.l)+X+'</h3>'+logosBlock()+'<div class="rcp-h"><b>'+esc(S.settings.name)+'</b><span><span class="badge '+t.c+'">'+t.l+'</span> '+esc(m.no||'')+' · '+fmtDT(m.date)+'</span>'+(m.cancelled?'<br><span class="badge danger">ملغى '+fmtDT(m.cancelledAt)+'</span>':'')+'</div>'+
    (rows.length?'<table class="rc" style="margin-bottom:10px"><tbody>'+rows.map(([k,v])=>'<tr><td class="muted" style="width:35%">'+k+'</td><td>'+esc(v)+'</td></tr>').join('')+'</tbody></table>':'')+
    '<table class="rc"><thead><tr><th>الصنف</th><th>التشغيلة</th><th class="n">الكمية</th></tr></thead><tbody>'+its.map(l=>{const ps=Array.isArray(l.parts)?l.parts:[];return '<tr><td>'+esc(l.name)+'</td><td class="small">'+esc(ps.map(p=>(p.b||'—')).join('، '))+'</td><td class="n">'+(m.type==='adjust'?(num(l.qty)>=0?'+':'')+num(l.qty):int(l.qty))+' '+esc(l.unit||'')+'</td></tr>'}).join('')+'</tbody></table>'+
+   (m.att&&m.att.fileId?'<button class="btn" style="margin-top:8px" data-mvatt="1">📎 فتح المرفق: '+esc(m.att.name||'')+'</button>':'')+
    '<div class="foot"><button class="btn pri" id="mpdf">تنزيل PDF</button><button class="btn" id="mcopy">نسخ</button><button class="btn" data-act="closeModal">إغلاق</button><span class="sp"></span>'+(m.cancelled||fresh||!P('cancel')?'':'<button class="btn danger" id="mvoid">إلغاء الحركة</button>')+'</div>',
-  sh=>{sh.querySelector('#mcopy').onclick=()=>copyText(moveText(m));sh.querySelector('#mpdf').onclick=e=>downloadPdf(moveRep(m),e.currentTarget);
+  sh=>{const ma=sh.querySelector('[data-mvatt]');if(ma)ma.onclick=()=>raqeebOpen(id);sh.querySelector('#mcopy').onclick=()=>copyText(moveText(m));sh.querySelector('#mpdf').onclick=e=>downloadPdf(moveRep(m),e.currentTarget);
     const v=sh.querySelector('#mvoid');
     if(v)v.onclick=()=>askConfirm('إلغاء السند '+(m.no||'')+' وعكس أثره على المخزون؟ يبقى السند في السجل مع علامة «ملغى».','إلغاء الحركة',async()=>{
       for(const l of its){const it=S.items.get(l.mid);if(it&&!canApply(it,Array.isArray(l.parts)?l.parts:[],-1)){toast('لا يمكن الإلغاء: رصيد '+l.name+' لا يسمح (صُرف جزء منه)');return}}
@@ -5244,7 +5247,7 @@ function raqeebModal(pre){const ctl=ctlItems(false);const st=pre||{lines:[{mid:'
      const id=await recordMove('dispense',lines,{reason:'وصفة رقيب',rxNo:rx,...(st.rxDate?{rxDate:st.rxDate}:{}),fileNo:String(st.fileNo||'').trim(),patient:String(st.patient||'').trim(),doctor:String(st.doctor||'').trim(),ctl:true,...(attv?{att:attv}:{})});
      if(id){toast('تم خصم الكميات ✓');ctlModal(lines[0].mid)}else{btn.disabled=false;btn.textContent='خصم الكميات'}}})}
 async function raqeebOpen(moveId){const m=S.moves.get(moveId);if(!m||!m.att)return;try{const b=window.FB_blob?await FB_blob(m.att.fileId):await (await fetch('/_blob/'+encodeURIComponent(m.att.fileId))).blob();
-  const u=URL.createObjectURL(b);openModal('<h3>📎 وصفة رقيب '+esc(m.rxNo||'')+X+'</h3><iframe src="'+u+'" style="width:100%;height:70vh;border:0;border-radius:10px;background:#fff"></iframe>')}catch(e){toast('تعذّر فتح المرفق')}}
+  const u=URL.createObjectURL(b);openModal('<h3>📎 '+(m.type==='receive'?'مستند الاستلام '+esc(m.docNo||m.no||''):'وصفة رقيب '+esc(m.rxNo||''))+X+'</h3><iframe src="'+u+'" style="width:100%;height:70vh;border:0;border-radius:10px;background:#fff"></iframe>')}catch(e){toast('تعذّر فتح المرفق')}}
 
 /* ---- 6) monthly report for the management: one PDF ---- */
 /* management reports: one report, daily / monthly / yearly, with the program's own date pickers */
