@@ -4446,7 +4446,7 @@ function lblItems(o){let L=items().filter(it=>!it.hidden);
   return L}
 async function lblPdf(L,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 30px "IBM Plex Sans Arabic"')}catch(e){}
   const MM=11.811,Z=!!o.zebra,W=Z?795:Math.round(210*MM),H=Z?480:Math.round(297*MM),LW=Z?W:63.5*MM,LH=Z?H:38.1*MM,X0=Z?0:7.2*MM,Y0=Z?0:15.1*MM,GX=2.5*MM,PER=Z?1:21;const pages=[];
-  const K=1;for(let p=0;p<L.length;p+=PER){const c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const K=Z?2:1;for(let p=0;p<L.length;p+=PER){const c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);
     L.slice(p,p+PER).forEach((it,i)=>{if(!it)return;const col=i%3,row=Math.floor(i/3);const lx=Z?0:X0+(2-col)*(LW+GX),ly=Y0+row*LH,pad=2.2*MM;
       if(o.border){x.strokeStyle='#bbb';x.lineWidth=2;x.setLineDash([12,8]);x.strokeRect(lx+3,ly+3,LW-6,LH-6);x.setLineDash([])}
       const fit=(t,mw,sz,wt,dir)=>{x.direction=dir||'ltr';let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>18){z-=2;x.font=wt+' '+z+'px '+F}return z};
@@ -4511,15 +4511,22 @@ function doseEn(ar){let s=String(ar||'').replace(/[ً-ْـ]/g,'').replace(/[أإ
   let t=out.map((p,k)=>k&&/^(One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Half|Quarter|Apply)\b/.test(p)?p.charAt(0).toLowerCase()+p.slice(1):p).join(' ').replace(/\s+/g,' ').trim();if(t)t=t.charAt(0).toUpperCase()+t.slice(1);return {en:t,miss}}
 /* Zebra labels: optionally turn the page 90° for printers/drivers that feed the label in portrait */
 const zbRot=()=>{try{return localStorage.getItem('zb_rot')==='1'}catch(e){return false}};
-function zbJpeg(c){let cv=c,pg=[190.8,115.2];if(zbRot()){cv=document.createElement('canvas');cv.width=c.height;cv.height=c.width;const x=cv.getContext('2d');x.translate(cv.width,0);x.rotate(Math.PI/2);x.drawImage(c,0,0);pg=[115.2,190.8]}
+/* the Zebra prints at its own resolution (203 dpi on most desktop models, 300 on some): the label is drawn large, scaled down to exactly the printer's dots and only then made pure black/white, so the printer does no resampling of its own (that resampling is what made the letter edges ragged) */
+const zbDpi=()=>{try{return localStorage.getItem('zb_dpi')==='300'?300:203}catch(e){return 203}};
+function zbJpeg(c){const dpi=zbDpi(),tw=Math.round(2.65*dpi),th=Math.round(1.6*dpi);let src=c;
+  while(src.width>tw*2){const h=document.createElement('canvas');h.width=Math.round(src.width/2);h.height=Math.round(src.height/2);const hx=h.getContext('2d');hx.imageSmoothingQuality='high';hx.drawImage(src,0,0,h.width,h.height);src=h}
+  const n=document.createElement('canvas');n.width=tw;n.height=th;const nx=n.getContext('2d');nx.imageSmoothingQuality='high';nx.fillStyle='#fff';nx.fillRect(0,0,tw,th);nx.drawImage(src,0,0,tw,th);
+  try{const d=nx.getImageData(0,0,tw,th),q=d.data;for(let i=0;i<q.length;i+=4){const v=(0.299*q[i]+0.587*q[i+1]+0.114*q[i+2])<180?0:255;q[i]=q[i+1]=q[i+2]=v;q[i+3]=255}nx.putImageData(d,0,0)}catch(e){}
+  let cv=n,pg=[190.8,115.2];if(zbRot()){cv=document.createElement('canvas');cv.width=n.height;cv.height=n.width;const x=cv.getContext('2d');x.translate(cv.width,0);x.rotate(Math.PI/2);x.drawImage(n,0,0);pg=[115.2,190.8]}
   const b=atob(cv.toDataURL('image/jpeg',1).split(',')[1]);const u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);return {u:u8,w:cv.width,h:cv.height,tx:[],pg}}
-const zbRotChk='<label class="check full"><input type="checkbox" data-zbrot '+'__C__'+'> تدوير الملصق 90° للطابعة (جرّبه إذا طلع الملصق مقلوب أو مقصوص)</label>';
+const zbRotChk='<label class="check full"><input type="checkbox" data-zbrot '+'__C__'+'> تدوير الملصق 90° للطابعة (جرّبه إذا طلع الملصق مقلوب أو مقصوص)</label><div class="field full"><label>دقة الطابعة <span class="small muted">(مكتوبة على ملصق أسفل الطابعة: 203 أو 300 dpi)</span></label><select class="input" data-zbdpi><option value="203" '+(zbDpi()===203?'selected':'')+'>203 dpi</option><option value="300" '+(zbDpi()===300?'selected':'')+'>300 dpi</option></select></div>';
+document.addEventListener('change',e=>{if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-zbdpi')){try{localStorage.setItem('zb_dpi',e.target.value)}catch(x){}}});
 document.addEventListener('change',e=>{if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-zbrot')){try{localStorage.setItem('zb_rot',e.target.checked?'1':'0')}catch(x){}}});
 /* the label printer prints in black only, so a coloured or grey logo comes out as faint dots: turn it into solid black on white first */
 function debInk(im){try{const s=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),W=Math.round(im.naturalWidth*s),H=Math.round(im.naturalHeight*s),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H),p=d.data;
   for(let i=0;i<p.length;i+=4){const a=p[i+3]/255,l=(0.299*p[i]+0.587*p[i+1]+0.114*p[i+2])*a+255*(1-a),v=l<190?0:255;p[i]=p[i+1]=p[i+2]=v;p[i+3]=255}x.putImageData(d,0,0);return c}catch(e){return im}}
 async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 30px "IBM Plex Sans Arabic"')}catch(e){}
-  /* printed at 300 dpi (the Zebra's own resolution is lower; larger images overflowed its memory and printed garbled stripes); the on-screen preview is drawn at 2× */const W=795,H=480,K=o.preview?2:1,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';
+  /* printed at 300 dpi (the Zebra's own resolution is lower; larger images overflowed its memory and printed garbled stripes); the on-screen preview is drawn at 2× */const W=795,H=480,K=2,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';
   const P=18,fit=(t,mw,sz,wt)=>{let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>14){z-=1;x.font=wt+' '+z+'px '+F}return z};
   /* header: English on the left, the university logo in the middle, Arabic on the right */
   const lg=LOGO.org?await loadImg(LOGO_U.org||LOGO.org):null;const ar=W-P;let side=lg?0:330;
@@ -4537,7 +4544,7 @@ async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma
   /* expiry */
   if(o.exp){const e=String(o.exp).slice(0,7).replace('-','/');const by=H-46;x.direction='ltr';x.textAlign='left';x.font='800 36px '+F;x.fillText('EXP: '+e,P,by);x.direction='rtl';x.textAlign='right';x.font='800 36px '+F;x.fillText('تاريخ الانتهاء: '+e,W-P,by)}
   /* the label printer has no grey: soft anti-aliased edges came out faint, so every pixel is made solid black or white (edges lean to black, which also thickens the strokes) */
-  try{const d=x.getImageData(0,0,c.width,c.height),q=d.data;for(let i=0;i<q.length;i+=4){const v=(0.299*q[i]+0.587*q[i+1]+0.114*q[i+2])<200?0:255;q[i]=q[i+1]=q[i+2]=v;q[i+3]=255}x.putImageData(d,0,0)}catch(e){}
+  if(o.preview)try{const d=x.getImageData(0,0,c.width,c.height),q=d.data;for(let i=0;i<q.length;i+=4){const v=(0.299*q[i]+0.587*q[i+1]+0.114*q[i+2])<200?0:255;q[i]=q[i+1]=q[i+2]=v;q[i+3]=255}x.putImageData(d,0,0)}catch(e){}
   return c}
 function debModal(id){const it=S.items.get(id);if(!it)return;const bs=batches(it).filter(b=>b.q>0&&b.exp).sort((a,b)=>a.exp.localeCompare(b.exp));const nb=bs.find(b=>daysTo(b.exp)>=0)||bs[0];
   openModal('<h3>🏷 ملصق — '+esc(itemLabel(it))+X+'</h3><form id="dbf" class="form">'+'<div class="field full"><label>الاسم على الملصق</label><input type="hidden" name="mode" value="both"><div class="chips" id="dbmd" style="flex-wrap:wrap">'+[['both','الاثنين معاً'],['trade','التجاري فقط'],['generic','العلمي فقط']].map(([k,l])=>'<button type="button" class="chip'+(k==='both'?' on':'')+'" data-md="'+k+'">'+l+'</button>').join('')+'</div></div>'+fld('النص (يمكن تعديله)','name',itemLabel(it),'dir="ltr"','full')+
