@@ -4523,8 +4523,13 @@ const zbRotChk='<label class="check full"><input type="checkbox" data-zbrot '+'_
 document.addEventListener('change',e=>{if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-zbdpi')){try{localStorage.setItem('zb_dpi',e.target.value)}catch(x){}}});
 document.addEventListener('change',e=>{if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-zbrot')){try{localStorage.setItem('zb_rot',e.target.checked?'1':'0')}catch(x){}}});
 /* the label printer prints in black only, so a coloured or grey logo comes out as faint dots: turn it into solid black on white first */
-function debInk(im){try{const s=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),W=Math.round(im.naturalWidth*s),H=Math.round(im.naturalHeight*s),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H),p=d.data;
-  for(let i=0;i<p.length;i+=4){const a=p[i+3]/255,l=(0.299*p[i]+0.587*p[i+1]+0.114*p[i+2])*a+255*(1-a),v=l<190?0:255;p[i]=p[i+1]=p[i+2]=v;p[i+3]=255}x.putImageData(d,0,0);return c}catch(e){return im}}
+/* logo for the thermal printer: dark areas stay black, lighter colour areas become white with a thin black outline, so the map, star and rings stay visible instead of one solid black disc */
+function debInk(im){try{const H=240,W=Math.round(H*im.naturalWidth/im.naturalHeight),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H),p=d.data;
+  const lv=new Uint8Array(W*H);for(let k=0;k<W*H;k++){const l=0.299*p[k*4]+0.587*p[k*4+1]+0.114*p[k*4+2];lv[k]=l<120?0:l<200?1:l<240?2:3}
+  const r=3;for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++){const k=yy*W+xx,v=lv[k];let ink=v===0;
+    if(!ink)for(let dy=-r;dy<=r&&!ink;dy++){const y2=yy+dy;if(y2<0||y2>=H)continue;for(let dx=-r;dx<=r;dx++){const x2=xx+dx;if(x2<0||x2>=W)continue;const u=lv[y2*W+x2];if(u>v){ink=true;break}}}
+    const o=ink?0:255;p[k*4]=p[k*4+1]=p[k*4+2]=o;p[k*4+3]=255}
+  x.putImageData(d,0,0);return c}catch(e){return im}}
 async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';try{await document.fonts.load('700 30px "IBM Plex Sans Arabic"')}catch(e){}
   /* printed at 300 dpi (the Zebra's own resolution is lower; larger images overflowed its memory and printed garbled stripes); the on-screen preview is drawn at 2× */const W=795,H=480,K=2,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';
   const P=18,fit=(t,mw,sz,wt)=>{let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>14){z-=1;x.font=wt+' '+z+'px '+F}return z};
