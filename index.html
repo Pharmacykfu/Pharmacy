@@ -81,7 +81,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .status{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
 .status i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block}
 .status.cloud i{background:var(--ok)} .status.local i{background:var(--warn)}
-main{padding:0 20px 28px;max-width:1100px;width:100%}
+main{padding:0 20px 28px;max-width:1500px;width:100%}
+/* wide screens: the home page uses the whole width with more columns; other pages stop at 1500px so long rows stay readable */
+body.wide main{max-width:none}
+@media (min-width:1500px){body.wide .dgrid{grid-template-columns:repeat(4,minmax(0,1fr))}body.wide .alerts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (min-width:900px){.nav{width:220px;flex:none;position:sticky;top:0;height:100vh}}
 @media (max-width:899px){
   .nav{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;overflow-x:auto;scrollbar-width:none;border:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -4158,7 +4161,7 @@ function tvSetModal(){if(!isMgr())return;const m=(S.hrcfg.get('tvmsg')||{}).text
   sh=>{sh.querySelector('#tvms').onclick=async()=>{if(await safe(()=>put('hrcfg','tvmsg',{text:sh.querySelector('#tvmt').value.trim(),by:accName(SESSION),at:new Date().toISOString()}))){closeModal();toast('تم حفظ التعميم — يظهر على الشاشة خلال ثوانٍ')}};
     sh.querySelector('#tvcp').onclick=()=>copyText(link);sh.querySelector('#tvop').onclick=()=>{closeModal();location.hash='tv'}})}
 
-function render(){if(isTV()&&SESSION&&S.accounts.size){try{tvRender()}catch(e){console.error(e)}return}if(DRAG){RPEND=true;return}const _t0=performance.now();try{render0()}finally{try{if(ST.tab==='dash')dashFold()}catch(e){}/* tab bars scroll sideways on phones: keep the open tab in view */try{document.querySelectorAll('#main .chips>.chip.on').forEach(c=>{const b=c.parentElement;if(b.scrollWidth>b.clientWidth+2){const r=c.getBoundingClientRect(),q=b.getBoundingClientRect();if(r.left<q.left||r.right>q.right)b.scrollLeft+=(r.left<q.left?r.left-q.left-12:r.right-q.right+12)}})}catch(e){}const ms=performance.now()-_t0;if(ms>250){try{const a=JSON.parse(localStorage.getItem('ph_perf')||'[]');a.unshift({tab:ST.tab+(ST.hrTab&&ST.tab==='hr'?'/'+ST.hrTab:'')+(ST.schedSub&&ST.tab==='sched'?'/'+ST.schedSub:''),ms:Math.round(ms),at:new Date().toISOString()});localStorage.setItem('ph_perf',JSON.stringify(a.slice(0,20)))}catch(e){}}}}
+function render(){if(isTV()&&SESSION&&S.accounts.size){try{tvRender()}catch(e){console.error(e)}return}if(DRAG){RPEND=true;return}const _t0=performance.now();try{render0()}finally{try{document.body.classList.toggle('wide',ST.tab==='dash')}catch(e){}try{if(ST.tab==='dash')dashFold()}catch(e){}/* tab bars scroll sideways on phones: keep the open tab in view */try{document.querySelectorAll('#main .chips>.chip.on').forEach(c=>{const b=c.parentElement;if(b.scrollWidth>b.clientWidth+2){const r=c.getBoundingClientRect(),q=b.getBoundingClientRect();if(r.left<q.left||r.right>q.right)b.scrollLeft+=(r.left<q.left?r.left-q.left-12:r.right-q.right+12)}})}catch(e){}const ms=performance.now()-_t0;if(ms>250){try{const a=JSON.parse(localStorage.getItem('ph_perf')||'[]');a.unshift({tab:ST.tab+(ST.hrTab&&ST.tab==='hr'?'/'+ST.hrTab:'')+(ST.schedSub&&ST.tab==='sched'?'/'+ST.schedSub:''),ms:Math.round(ms),at:new Date().toISOString()});localStorage.setItem('ph_perf',JSON.stringify(a.slice(0,20)))}catch(e){}}}}
 function render0(){if(RQ){clearTimeout(RQ);RQ=0}RPEND=false;MEMO=new WeakMap();GCACHE.m=null;queueMicrotask(updNavBadge);
   $('#pname').textContent=CUR()?S.settings.name:(S.settings.loginName||S.settings.name);const inApp=!!CUR();{const k=(inApp?1:0)+':'+LOGOV;const pl=$('#plogo');if(pl.dataset.k!==k){pl.dataset.k=k;pl.innerHTML=inApp?uiLogo():'';$('#ologo').innerHTML=inApp?logoImg('org','hdr-org'):''}}
   const main=$('#main');const a=document.activeElement;
