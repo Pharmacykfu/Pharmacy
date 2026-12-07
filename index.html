@@ -4483,7 +4483,16 @@ function lbl1Modal(id){const it=S.items.get(id);if(!it)return;
 const DOSE_NUM={'واحد':1,'واحده':1,'اثنين':2,'اثنتين':2,'ثلاث':3,'ثلاثه':3,'اربع':4,'اربعه':4,'خمس':5,'خمسه':5,'ست':6,'سته':6,'سبع':7,'سبعه':7,'ثمان':8,'ثمانيه':8,'عشر':10,'عشره':10,'اربعين':40};
 const DOSE_NW=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'];
 const dn=v=>{const n=/^\d+$/.test(v)?+v:DOSE_NUM[v]||0;return n};const dW=n=>DOSE_NW[n]||String(n);
+const DOSE_MEAL={'الاكل':'meals','الطعام':'meals','الوجبه':'meals','الوجبات':'meals','الاكلات':'meals','الفطور':'breakfast','الافطار':'breakfast','الفطار':'breakfast','الريوق':'breakfast','الغداء':'lunch','الغدا':'lunch','العشاء':'dinner','العشا':'dinner'};
+const DOSE_GAP={'بنصف ساعه':'half an hour ','بساعه':'one hour ','بربع ساعه':'15 minutes ','بساعتين':'two hours '};
 const DOSE_RX=[
+ [/^(قبل|بعد|مع) (الاكل|الطعام|الوجبه|الوجبات|الاكلات|الفطور|الافطار|الفطار|الريوق|الغداء|الغدا|العشاء|العشا)( بنصف ساعه| بساعه| بربع ساعه| بساعتين)?( مباشره)?/,m=>(m[3]?DOSE_GAP[m[3].trim()]:'')+(m[4]?'immediately ':'')+({قبل:'before',بعد:'after',مع:'with'})[m[1]]+' '+DOSE_MEAL[m[2]]],
+ [/^نصف قرص/,'Half tab'],[/^قرصين/,'Two tabs'],[/^(\d+|[^\s]+) (اقراص)/,m=>dn(m[1])?dW(dn(m[1]))+' tabs':null],[/^قرص( واحد)?/,'One tab'],
+ [/^(لا تتجاوز|لا يتجاوز|بحد اقصي) (\d+|[^\s]+) (حبات|حبه|اقراص|قرص)( (يوميا|في اليوم|باليوم))?/,m=>dn(m[2])?'not more than '+dn(m[2])+' tabs a day':null],
+ [/^(كل صباح|كل يوم صباحا)/,'every morning'],[/^كل مساء/,'every evening'],[/^كل ليله/,'every night'],[/^(عند النوم|قبل النوم)/,'at bedtime'],
+ [/^مرتين (اسبوعيا|في الاسبوع|بالاسبوع)/,'twice weekly'],[/^(في اليوم|باليوم)/,'daily'],
+ [/^(عند الشعور بال|عند )(الالم|الوجع)/,'when in pain'],[/^عند (الصداع)/,'for headache'],[/^عند (الحراره|الحمي|السخونه)/,'for fever'],[/^عند (الضروره)/,'as needed'],[/^(اذا|عند) (لزم الامر|احتاج|الحاجه)/,'if needed'],
+ [/^(حتي|الي) (ينتهي|انتهاء|نهايه) (العلاج|الدواء|العلبه|الكورس)?/,'until finished'],[/^حتي ينتهي/,'until finished'],[/^مع كوب (ماء|موي)( كامل)?/,'with a full glass of water'],[/^مع الحليب/,'with milk'],[/^(الصبح|الصباح)/,'in the morning'],[/^(المساء|الليل)/,'in the evening'],
  [/^نصف حبه/,'Half tab'],[/^ربع حبه/,'Quarter tab'],[/^حبه ونصف/,'One and a half tabs'],[/^حبتين|^حبتان/,'Two tabs'],[/^(\d+|[^\s]+) (حبات|حبه)/,m=>dn(m[1])?dW(dn(m[1]))+' tab'+(dn(m[1])>1?'s':''):null],[/^حبه كامله/,'One full tab'],[/^حبه( واحده)?/,'One tab'],
  [/^كبسولتين/,'Two caps'],[/^(\d+|[^\s]+) كبسولات/,m=>dn(m[1])?dW(dn(m[1]))+' caps':null],[/^كبسوله( واحده)?/,'One cap'],
  [/^ملعقه صغيره/,'One teaspoon (5 ml)'],[/^ملعقه كبيره/,'One tablespoon (15 ml)'],[/^ملعقتين صغيرتين/,'Two teaspoons (10 ml)'],[/^ملعقتين/,'Two spoons'],[/^ملعقه/,'One spoon'],[/^(\d+(?:\.\d+)?) ?مل\b/,m=>m[1]+' ml'],
