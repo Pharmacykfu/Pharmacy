@@ -4530,12 +4530,12 @@ async function debCanvas(it,o){const F='"IBM Plex Sans Arabic","Segoe UI",Tahoma
   const P=18,fit=(t,mw,sz,wt)=>{let z=sz;x.font=wt+' '+z+'px '+F;while(x.measureText(t).width>mw&&z>14){z-=1;x.font=wt+' '+z+'px '+F}return z};
   /* header: English on the left, the university logo in the middle, Arabic on the right */
   const lg=LOGO.org?await loadImg(LOGO_U.org||LOGO.org):null;const ar=W-P;let side=lg?0:330;
-  if(lg){const h=112,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(debInk(lg),(W-w)/2,10,w,h);side=(W-w)/2-P-12}
-  x.textBaseline='middle';x.direction='ltr';x.textAlign='left';['King Faisal University','Poly Clinic','Pharmacy Services'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,P,30+i*33)});
-  x.direction='rtl';x.textAlign='right';['جامعة الملك فيصل','مجمع العيادات الطبية','الخدمات الصيدلية'].forEach((t,i)=>{fit(t,side,27,'700');x.fillText(t,ar,30+i*33)});
-  x.fillRect(P,127,W-2*P,4);
+  if(lg){const h=102,w=h*lg.naturalWidth/lg.naturalHeight;x.drawImage(debInk(lg),(W-w)/2,26,w,h);side=(W-w)/2-P-12}
+  x.textBaseline='middle';x.direction='ltr';x.textAlign='left';['King Faisal University','Poly Clinic','Pharmacy Services'].forEach((t,i)=>{fit(t,side,26,'700');x.fillText(t,P,44+i*30)});
+  x.direction='rtl';x.textAlign='right';['جامعة الملك فيصل','مجمع العيادات الطبية','الخدمات الصيدلية'].forEach((t,i)=>{fit(t,side,26,'700');x.fillText(t,ar,44+i*30)});
+  x.fillRect(P,134,W-2*P,4);/* header starts ~2 mm lower: the Zebra clips the top edge of the label */
   /* item name */
-  const md=o.mode||'trade',gn=genLabel(it),tn=itemLabel(it);const two=md==='both'&&nmKey(gn)!==nmKey(tn);const nm=o.name||(md==='trade'?tn:gn);x.direction='ltr';x.textAlign='center';const hasDose=!!(o.ar||o.en);let y=hasDose?(two?168:174):(two?190:215);
+  const md=o.mode||'trade',gn=genLabel(it),tn=itemLabel(it);const two=md==='both'&&nmKey(gn)!==nmKey(tn);const nm=o.name||(md==='trade'?tn:gn);x.direction='ltr';x.textAlign='center';const hasDose=!!(o.ar||o.en);let y=hasDose?(two?174:180):(two?194:218);
   const z=fit(nm,W-2*P,hasDose?(two?50:58):(two?58:66),'800');x.fillText(nm,W/2,y);y+=z*.6+(two?22:26);
   if(two){const z2=fit(tn,W-2*P,hasDose?46:54,'800');x.fillText(tn,W/2,y);y+=z2+6}
   /* directions (optional) */
