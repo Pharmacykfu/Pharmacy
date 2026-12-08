@@ -64,7 +64,7 @@ body.tvon{overflow:hidden}body.tvon>*:not(#tvw){display:none!important}
 .tbar{height:14px;background:#1d4640;border-radius:99px;overflow:hidden;margin:4px 0 10px}.tbar i{display:block;height:100%;background:linear-gradient(270deg,#22c55e,#4ade80);border-radius:99px;margin-inline-start:0}
 .ttemp{display:grid;grid-template-columns:1fr 1fr;gap:14px}.ttemp div{background:#0b1f1c;border-radius:16px;padding:14px;text-align:center}.ttemp b{font-size:36px;display:block}.ttemp span{font-size:17px;opacity:.75}
 .tvmsg{background:linear-gradient(135deg,#0f766e,#115e59);border:0}.tmsg{font-size:28px;font-weight:700;line-height:1.5;margin:0}
-.tvf{display:flex;justify-content:space-between;font-size:17px;opacity:.6}
+.tvf{display:flex;justify-content:space-between;align-items:center;font-size:17px;opacity:.6}.tdots{display:flex;gap:10px}.tdots i{width:12px;height:12px;border-radius:50%;background:#ffffff55}.tdots i.on{background:#fff}
 html,body{margin:0}
 body{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -4108,15 +4108,22 @@ let DOPEN=null;const dOpen=()=>{if(!DOPEN){try{DOPEN=new Set(JSON.parse(localSto
 function dashFold(){document.querySelectorAll('#main .dgrid>.dblk').forEach(b=>{const c=[...b.querySelectorAll('.card')].find(x=>x.firstElementChild&&x.firstElementChild.classList.contains('alert-h')&&x.children.length>1);if(!c)return;c.classList.add('ccard');b.classList.add('cc');b.classList.toggle('open',dOpen().has(b.dataset.dk))})}
 document.addEventListener('click',e=>{const h=e.target.closest('#main .dgrid:not(.edit)>.dblk.cc .ccard>.alert-h');if(!h||e.target.closest('[data-act],button,a,input,select'))return;const b=h.closest('.dblk');const k=b.dataset.dk;const o=!b.classList.contains('open');b.classList.toggle('open',o);if(o)dOpen().add(k);else dOpen().delete(k);try{localStorage.setItem('ph_dopen',JSON.stringify([...dOpen()]))}catch(x){}});
 /* ---- 📺 display screen for the staff area: open the program's link with #tv on a TV (signed in with a view-only pharmacy account); it redraws itself on every change and every 30 seconds ---- */
-const isTV=()=>location.hash==='#tv';let TVT=null,TVWL=null;
+const isTV=()=>location.hash==='#tv';let TVT=null,TVWL=null,TVP=0;/* the screen alternates between two pages on its own: the day (roster, tasks, temperatures, expiry) and medication safety (high-alert, look-alike) */const TVP_MS=25000;
 function tvWake(){try{if(navigator.wakeLock&&!TVWL)navigator.wakeLock.request('screen').then(l=>{TVWL=l;l.addEventListener('release',()=>{TVWL=null})}).catch(()=>{})}catch(e){}}
 function tvBox(){let b=document.getElementById('tvw');if(!b){b=document.createElement('div');b.id='tvw';document.body.appendChild(b);document.body.classList.add('tvon');
     b.innerHTML='<div id="tvs"></div>';const fit=()=>{const k=Math.min(innerWidth/1920,innerHeight/1080);const s=document.getElementById('tvs');s.style.transform='scale('+k+')';s.style.left=((innerWidth-1920*k)/2)+'px';s.style.top=((innerHeight-1080*k)/2)+'px'};addEventListener('resize',fit);fit();
     b.addEventListener('dblclick',e=>{if(e.target.closest('.tvx'))location.hash=''});
     setInterval(()=>{const c=document.getElementById('tvclk');if(c)c.textContent=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})},1000);
-    TVT=setInterval(()=>tvRender(),30000);tvWake();document.addEventListener('visibilitychange',()=>{if(!document.hidden)tvWake()})}return b}
+    TVT=setInterval(()=>tvRender(),30000);setInterval(()=>{TVP=(TVP+1)%2;tvRender()},TVP_MS);tvWake();document.addEventListener('visibilitychange',()=>{if(!document.hidden)tvWake()})}return b}
 function tvOff(){const b=document.getElementById('tvw');if(b)b.remove();document.body.classList.remove('tvon');if(TVT)clearInterval(TVT);TVT=null;try{TVWL&&TVWL.release()}catch(e){}TVWL=null}
 addEventListener('hashchange',()=>{if(!isTV())tvOff();try{render()}catch(e){}});
+/* page 2: high-alert medicines in stock and look-alike / sound-alike pairs */
+function tvSafety(card){const hi=items().filter(it=>!it.hidden&&it.hiAlert).sort((a,b)=>itemLabel(a).localeCompare(itemLabel(b)));
+  const seen=new Set(),pairs=[];items().filter(it=>!it.hidden).forEach(it=>lasaOf(it).forEach(o=>{if(o.hidden)return;const k=[it.id,o.id].sort().join('|');if(seen.has(k))return;seen.add(k);pairs.push([it,o])}));
+  pairs.sort((a,b)=>itemLabel(a[0]).localeCompare(itemLabel(b[0])));const N=13;
+  const hl=hi.length?hi.slice(0,N).map(it=>'<div class="tvr"><span dir="auto">'+esc(itemLabel(it))+'</span><span class="tvs" style="max-width:45%;text-align:start">'+esc(String(it.riskNote||'').slice(0,40))+'</span></div>').join('')+(hi.length>N?'<div class="tvr"><span class="tvs">+ '+(hi.length-N)+' أصناف أخرى</span></div>':''):'<div class="tvr"><span class="tvs">لم تُحدَّد أصناف عالية الخطورة بعد</span></div>';
+  const pl=pairs.length?pairs.slice(0,N).map(p=>'<div class="tvr" style="justify-content:center;gap:18px"><b dir="ltr">'+esc(itemLabel(p[0]))+'</b><span class="twarn">⇄</span><b dir="ltr">'+esc(itemLabel(p[1]))+'</b></div>').join('')+(pairs.length>N?'<div class="tvr"><span class="tvs">+ '+(pairs.length-N)+' أزواج أخرى</span></div>':''):'<div class="tvr"><span class="tvs">لم تُربط أصناف متشابهة بعد</span></div>';
+  return '<div class="tvm" style="grid-template-columns:1fr 1.2fr"><div class="tcol">'+card('🔴','#dc262633','الأدوية عالية الخطورة',hi.length+' صنف','<div class="tvs" style="padding:4px 0 8px">تأكد من الاسم والتركيز والجرعة قبل الصرف</div>'+hl)+'</div><div class="tcol">'+card('🟠','#c2410c33','الأدوية المتشابهة شكلاً أو نطقاً (LASA)',pairs.length+' زوج','<div class="tvs" style="padding:4px 0 8px">اقرأ الاسم كاملاً — لا تعتمد على شكل العلبة</div>'+pl)+'</div></div>'}
 function tvRender(){tvBox();const k=todayKey(),wk=isWeekend(k),d=schedDay(k),now=new Date();
   const av=u=>'<span class="tav">'+esc(String(accName(u)).trim().charAt(0))+'</span>';
   const card=(ic,bg,title,tag,body,cls)=>'<div class="tvc'+(cls?' '+cls:'')+'"><h2><span class="tic" style="background:'+bg+'">'+ic+'</span>'+title+(tag?'<span class="ttag">'+tag+'</span>':'')+'</h2>'+body+'</div>';
@@ -4136,22 +4143,19 @@ function tvRender(){tvBox();const k=todayKey(),wk=isWeekend(k),d=schedDay(k),now
   /* temperatures */
   const rec=S.temps.get(k);const tcell=([s,,short])=>{const r=tRead(rec,s);return '<div><b class="'+(r?(tempOk(r)?'':'tbad'):'twarn')+'">'+(r?fmtT(r.room)+' / '+(r.fridge!==''&&r.fridge!=null?fmtT(r.fridge):'—'):'—')+'</b><span>'+short+(r?'':' · لم تُسجّل')+'</span></div>'};
   const allOk=SHIFTS.every(([s])=>{const r=tRead(rec,s);return !r||tempOk(r)});const temps='<div class="ttemp">'+SHIFTS.map(tcell).join('')+'</div><div class="tvs" style="margin-top:8px;text-align:center">الغرفة / الثلاجة</div>';
-  /* shortages with what is available instead */
-  const seen=new Set(),sh=[];items().filter(it=>!it.hidden&&(usableOf(it)===0||isLow(it))).sort((a,b)=>usableOf(a)-usableOf(b)).forEach(it=>{const g0=grpKey(it);if(g0&&seen.has(g0))return;if(g0)seen.add(g0);const g=g0&&genGroups().get(g0);const q=g?g.q:usableOf(it);
-    const alts=g?g.its.filter(x=>x.id!==it.id&&usableOf(x)>0&&!x.hidden):[];sh.push({it,q,alts})});
-  const short=sh.length?sh.slice(0,4).map(r=>'<div class="tvr"><div><div dir="auto">'+esc(itemLabel(r.it))+(r.it.hiAlert?' 🔴':'')+'</div><div class="tvs" dir="auto">'+(r.alts.length?'البديل: '+esc(itemLabel(r.alts[0])):'لا يوجد بديل')+'</div></div><span class="tp '+(r.q===0?'tp-b">نفد':'tp-w">محدود')+'</span></div>').join('')+(sh.length>4?'<div class="tvr"><span class="tvs">+ '+(sh.length-4)+' أصناف أخرى</span></div>':''):'<div class="tvr"><span class="tok">✔ لا توجد نواقص</span></div>';
-  /* expiring this month */
-  const ex=items().filter(it=>!it.hidden&&expThisMonth(it).length).map(it=>({it,b:expThisMonth(it).sort((a,b)=>a.exp.localeCompare(b.exp))[0]})).sort((a,b)=>a.b.exp.localeCompare(b.b.exp));
-  const exp=ex.length?ex.slice(0,4).map(r=>'<div class="tvr"><span dir="auto">'+esc(itemLabel(r.it))+'</span><span class="twarn">'+r.b.exp.slice(8,10)+'/'+r.b.exp.slice(5,7)+' · '+r.b.q+' '+esc(r.it.unit||'')+'</span></div>').join('')+(ex.length>4?'<div class="tvr"><span class="tvs">+ '+(ex.length-4)+' أصناف أخرى</span></div>':''):'<div class="tvr"><span class="tok">✔ لا يوجد</span></div>';
+  /* expiring within 3 months */
+  const ex3=it=>batches(it).filter(b=>b.q>0&&b.exp&&daysTo(b.exp)>=0&&daysTo(b.exp)<=90);
+  const ex=items().filter(it=>!it.hidden&&ex3(it).length).map(it=>({it,b:ex3(it).sort((a,b)=>a.exp.localeCompare(b.exp))[0]})).sort((a,b)=>a.b.exp.localeCompare(b.b.exp));
+  const exp=ex.length?ex.slice(0,10).map(r=>'<div class="tvr"><span dir="auto">'+esc(itemLabel(r.it))+'</span><span class="'+(daysTo(r.b.exp)<=30?'tbad':'twarn')+'" dir="ltr">'+r.b.exp.slice(0,4)+'/'+r.b.exp.slice(5,7)+' · '+r.b.q+'</span></div>').join('')+(ex.length>10?'<div class="tvr"><span class="tvs">+ '+(ex.length-10)+' أصناف أخرى</span></div>':''):'<div class="tvr"><span class="tok">✔ لا يوجد</span></div>';
   const msg=(S.hrcfg.get('tvmsg')||{}).text||'';const hds=[...S.hand.values()].filter(h=>h.to==='all'&&handAge(h)<=1).sort((a,b)=>String(b.at||'').localeCompare(String(a.at||''))).slice(0,2);
   const hand=hds.length?hds.map(h=>'<div class="tvr"><div><div'+(h.prio==='high'?' class="tbad"':'')+'>'+(h.prio==='high'?'🔴 ':'')+esc(String(h.text).slice(0,90))+'</div><div class="tvs">'+esc(accName(h.by))+' · '+handAgo(h)+'</div></div></div>').join(''):'';
   const h=g2h?g2h(k):null;
   document.getElementById('tvs').innerHTML='<div class="tvh tvx"><div class="tvb">'+(LOGO.pharmacy?'<span class="tlogo">'+uiLogo()+'</span>':'<span class="tlogo">💊</span>')+'<div><h1>'+esc(S.settings.loginName||S.settings.name||'الصيدلية')+'</h1><p>'+esc(S.settings.name||'')+' — شاشة الموظفين</p></div></div>'+
     '<div class="tclk"><b id="tvclk">'+now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'</b><div>'+esc(now.toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+(h?' · '+h[0]+'/'+pad(h[1])+'/'+pad(h[2])+' هـ':'')+'</div><span class="tlive"><i></i> مباشر — آخر تحديث '+now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'</span></div></div>'+
-   '<div class="tvm"><div class="tcol">'+card('👥','#7c3aed33','دوام اليوم',wk?'':'8 ص – 4 م',ros)+card('🚑','#4338ca33','شباك الطوارئ',wk?'':'12 – 8 م',er)+card('🗂','#0e749033','أعمال الأسبوع','',duty)+(hand?card('📝','#be185d33','آخر تسليم','',hand):'')+'</div>'+
+   (TVP===1?tvSafety(card):'<div class="tvm"><div class="tcol">'+card('👥','#7c3aed33','دوام اليوم',wk?'':'8 ص – 4 م',ros)+card('🚑','#4338ca33','شباك الطوارئ',wk?'':'12 – 8 م',er)+card('🗂','#0e749033','أعمال الأسبوع','',duty)+(hand?card('📝','#be185d33','آخر تسليم','',hand):'')+'</div>'+
    '<div class="tcol">'+card('✅','#be185d33','المهام المفتوحة',open.length+' مفتوحة',tasks)+card('🌡','#0e749033','درجات الحرارة اليوم',rec?(allOk?'<span class="tok">ضمن المعدل</span>':'<span class="tbad">خارج المعدل ⚠</span>'):'',temps)+(msg?card('📢','#ffffff26','تعميم','','<p class="tmsg">'+esc(msg)+'</p>','tvmsg'):'')+'</div>'+
-   '<div class="tcol">'+card('⚠️','#c2410c33','النواقص الحالية',sh.length+' صنف',short)+card('⏳','#a1620733','ينتهي هذا الشهر',ex.length+' صنف',exp)+'</div></div>'+
-   '<div class="tvf"><span>تتحدث الشاشة تلقائياً · لا تعرض أي بيانات للمرضى</span><span>للخروج: نقرتين على الشريط العلوي</span></div>'}
+   '<div class="tcol">'+card('⏳','#a1620733','قريبة الانتهاء — خلال 3 أشهر',ex.length+' صنف',exp)+'</div></div>')+
+   '<div class="tvf"><span>تتحدث الشاشة تلقائياً · لا تعرض أي بيانات للمرضى</span><span class="tdots"><i class="'+(TVP===0?'on':'')+'"></i><i class="'+(TVP===1?'on':'')+'"></i></span><span>للخروج: نقرتين على الشريط العلوي</span></div>'}
 /* manager: the announcement and how to open the screen */
 function tvSetModal(){if(!isMgr())return;const m=(S.hrcfg.get('tvmsg')||{}).text||'';const link=location.origin+location.pathname+'#tv';
   openModal('<h3>📺 شاشة العرض'+X+'</h3><div class="note small">افتح هذا الرابط على متصفح التلفزيون أو الكمبيوتر المتصل بالشاشة، وسجّل الدخول مرة واحدة بحساب الصيدلية (بدون صلاحيات). يمكن فتحه على أكثر من شاشة في نفس الوقت.</div>'+
