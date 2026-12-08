@@ -81,11 +81,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .status{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
 .status i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block}
 .status.cloud i{background:var(--ok)} .status.local i{background:var(--warn)}
-main{padding:0 20px 28px;max-width:1500px;width:100%}
-/* wide screens: the home page uses the whole width with more columns; other pages stop at 1500px so long rows stay readable */
-body.wide main{max-width:none}
+main{padding:0 20px 28px;max-width:none;width:100%}
+/* every page uses the whole screen width on computers */
 @media (min-width:1500px){body.wide .dgrid{grid-template-columns:repeat(4,minmax(0,1fr))}body.wide .alerts{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (min-width:900px){.nav{width:220px;flex:none;position:sticky;top:0;height:100vh}}
+@media (min-width:900px){.nav{width:220px;flex:none;position:sticky;top:0;height:100vh;overflow-y:auto;overscroll-behavior:contain}.chips{flex-wrap:wrap;overflow-x:visible}}
+/* computers: the side menu scrolls with the mouse wheel when it is taller than the screen, and chip rows wrap instead of scrolling sideways */
 @media (max-width:899px){
   .nav{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;overflow-x:auto;scrollbar-width:none;border:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   .nav .brand{display:none}

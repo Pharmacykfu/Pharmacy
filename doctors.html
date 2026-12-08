@@ -26,6 +26,12 @@ input{width:100%;padding:12px 14px;border:1px solid #cbd5e1;border-radius:12px;f
 .b{flex:none;font-size:12px;font-weight:700;padding:5px 9px;border-radius:999px;text-align:center;line-height:1.3}
 .y{background:#dcfce7;color:#166534}.l{background:#fef3c7;color:#92400e}.n{background:#fee2e2;color:#991b1b}.s{background:#e0f2fe;color:#075985}
 .cat{font-size:13px;color:#0f766e;font-weight:800;margin:14px 4px 6px;direction:ltr;text-align:left}
+/* computer screens: use the full width, categories wrap onto several lines (no sideways scrolling), medicines in columns */
+@media (min-width:900px){.w{max-width:none;padding:16px 28px 40px}h1{font-size:24px}.en,.sub{font-size:14px}
+ .bar{padding:10px 0 12px}input{max-width:720px;display:block;margin:0 auto}
+ .ch{flex-wrap:wrap;overflow-x:visible;justify-content:center}
+ #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;align-items:stretch}#list .it{margin:0}#list .cat,#list .em{grid-column:1/-1}}
+.ch.drag{cursor:grabbing;user-select:none}
 .em{text-align:center;color:#64748b;padding:30px 10px}.ft{text-align:center;color:#94a3b8;font-size:12px;margin-top:16px;line-height:1.7}
 </style>
 </head>
@@ -58,6 +64,13 @@ function draw(){const s=q.value.trim().toLowerCase();/* search looks through tra
   let h='',lc=null;a.forEach(x=>{const c=x[2]||'';if(!s&&cur==='all'&&c!==lc){lc=c;h+='<div class="cat">'+esc(c||'Other')+'</div>'}
     h+='<div class="it"><div class="m"><div class="t">'+esc(x[0])+'</div>'+(x[1]&&x[1]!==x[0]?'<div class="g">'+esc(x[1])+'</div>':'')+'</div></div>'});
   list.innerHTML=h}
+/* mouse support for the sideways category row (narrow windows): the wheel scrolls it sideways, and it can be dragged */
+let dg=null,moved=false;
+ch.addEventListener('wheel',e=>{if(ch.scrollWidth<=ch.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;ch.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
+ch.addEventListener('mousedown',e=>{if(e.button||ch.scrollWidth<=ch.clientWidth)return;dg={x:e.pageX,s:ch.scrollLeft};moved=false});
+addEventListener('mousemove',e=>{if(!dg)return;const d=e.pageX-dg.x;if(Math.abs(d)>5){moved=true;ch.classList.add('drag')}if(moved)ch.scrollLeft=dg.s-d});
+addEventListener('mouseup',()=>{dg=null;ch.classList.remove('drag')});
+ch.addEventListener('click',e=>{if(moved){moved=false;e.stopPropagation();e.preventDefault()}},true);
 ch.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.k;if(q.value){q.value=''}chips();draw();scrollTo({top:0,behavior:'smooth'})});q.addEventListener('input',draw);
 function load(){if(!fs){list.innerHTML='<div class="em">Connection failed — check the internet</div>';return}
   fs.doc('pub/avail').get().then(g=>{if(!g.exists){list.innerHTML='<div class="em">The list is not available right now</div>';document.getElementById('upd').textContent='';return}
