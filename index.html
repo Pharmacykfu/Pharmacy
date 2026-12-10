@@ -2477,7 +2477,9 @@ async function readOldVisitsAll(){const col=db.collection('visits');
     all.push(...docs)}
   return all}
 async function readCompact(){const rd=[];for(const k of ['doc','ph',...Array.from({length:20},(_,i)=>'pt'+i)]){const g=await db.doc('visdict/'+k).get();if(g.exists)rd.push({id:k,data:()=>g.data()})}vdLoad(rd);
-  const M=new Map();for(const mid of monthsBack('2022-01')){const g=await db.doc('vism/'+mid).get();if(g.exists)for(const [k,o] of visDecode(mid,g.data()))M.set(k,o)}return M}
+  const M=new Map();for(const [mid,data] of await vismAll())for(const [k,o] of visDecode(mid,data))M.set(k,o);return M}
+/* every stored month of the visits register, whatever year it starts (older files can be imported at any time); falls back to reading month by month from 2010 */
+async function vismAll(){try{const q=await db.collection('vism').get();return q.docs.filter(d=>/^\d{4}-\d{2}$/.test(d.id)).map(d=>[d.id,d.data()])}catch(e){const out=[];for(const mid of monthsBack('2010-01')){try{const g=await db.doc('vism/'+mid).get();if(g.exists)out.push([mid,g.data()])}catch(x){}}return out}}
 function ensureVis(){if(mode!=='cloud'&&mode!=='offline'){VISOK=true;return Promise.resolve()}if(VISP)return VISP;
   VISP=(async()=>{let meta=null;try{const g=await db.doc('visdict/meta').get();meta=g.exists?g.data():null}catch(e){}
     try{
@@ -5761,7 +5763,7 @@ async function fullExport(btn){if(mode!=='cloud'){toast('متاح في النس�
       out.cols[c]=await readCol(c)}
     step('جارٍ قراءة سجل المراجعين…');
     for(const k of ['meta','doc','ph',...Array.from({length:20},(_,i)=>'pt'+i)]){try{const g=await db.doc('visdict/'+k).get();if(g.exists)out.docs['visdict/'+k]=g.data()}catch(e){}}
-    for(const m of monthsBack('2022-01')){try{const g=await db.doc('vism/'+m).get();if(g.exists)out.docs['vism/'+m]=g.data()}catch(e){}}
+    try{for(const [m,data] of await vismAll())out.docs['vism/'+m]=data}catch(e){}
     for(const k of ['gov','logos']){try{const g=await db.doc('settings/'+k).get();if(g.exists)out.docs['settings/'+k]=g.data()}catch(e){}}
     const ids=new Set();(out.cols.leaves||[]).forEach(x=>x.data.fileId&&ids.add(x.data.fileId));(out.cols.rxarc||[]).forEach(x=>(x.data.files||[]).forEach(f=>f&&f.fileId&&ids.add(f.fileId)));
     let bi=0;for(const id of ids){step('جارٍ نسخ المرفقات '+(++bi)+'/'+ids.size+'…');try{const r=await FB_blobResp(id);if(r.ok){const b=await r.blob();out.blobs[id]={type:b.type,data:await fileToDataURL(b)}}}catch(e){}}
