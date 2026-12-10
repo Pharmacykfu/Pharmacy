@@ -5999,12 +5999,12 @@ function userModal(id){
    '<div class="small muted" style="margin:12px 0 6px">الصلاحيات</div><div class="grid" style="gap:10px">'+PERMS.map(p=>'<label class="check"><input type="checkbox" data-perm="'+p[0]+'" '+(v.perms&&v.perms[p[0]]?'checked':'')+'> '+p[1]+'</label>').join('')+'</div></div>'+
    '<div class="hl"></div><label class="check"><input type="checkbox" id="usvc" '+(v.svc?'checked':'')+'> 🏢 حساب الصيدلية (ليس موظفاً) — لا يظهر في الإجازات والجداول والمناوبات والمهام</label>'+
    (a?'<label class="check"><input type="checkbox" id="ua" '+(v.active!==false?'checked':'')+'> الحساب مفعّل</label>':'')+
-   '<div class="foot"><button class="btn pri" id="us">حفظ</button>'+(a&&a.email?'<button class="btn" id="urs">📧 رابط تعيين كلمة المرور</button>':'')+(a&&a.username!==SESSION?'<span class="sp"></span><button class="btn danger" id="ud">حذف المستخدم</button>':'')+'</div>',
+   '<div class="foot"><button class="btn pri" id="us">حفظ</button>'+(a&&a.email?'<button class="btn" id="urs">📧 رابط تعيين كلمة المرور</button>':'')+(a?'<button class="btn" id="udv">💻 أجهزته</button>':'')+(a&&a.username!==SESSION?'<span class="sp"></span><button class="btn danger" id="ud">حذف المستخدم</button>':'')+'</div>',
   sh=>{
     const f=sh.querySelector('#uf'),pb=sh.querySelector('#permbox');
     const sync=()=>{pb.style.display=f.elements.role.value==='admin'?'none':''};f.elements.role.onchange=sync;sync();
     sh.querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{const t=TEMPLATES[+b.dataset.tpl];sh.querySelectorAll('[data-perm]').forEach(c=>c.checked=t[1].includes(c.dataset.perm));if(!f.elements.title.value)f.elements.title.value=t[0]});
-    const rs=sh.querySelector('#urs');if(rs)rs.onclick=()=>fbReset(a.email);
+    const rs=sh.querySelector('#urs');if(rs)rs.onclick=()=>fbReset(a.email);const dvb=sh.querySelector('#udv');if(dvb)dvb.onclick=()=>devModal(a.username);
     const save=async e=>{e&&e.preventDefault();if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));
       const u=a?a.username:normUser(d.u),mail=String(d.em||'').trim().toLowerCase();
       if(!a){if(!validUser(u)){toast('اسم المستخدم: 3–30 حرفاً إنجليزياً أو أرقام، بدون مسافات');return}if(S.accounts.has(u)){toast('اسم المستخدم مستخدم مسبقاً');return}}
@@ -6022,7 +6022,7 @@ function userModal(id){
 function myAccountModal(){
   const a=CUR();if(!a)return;const mail=(FB_auth.currentUser&&FB_auth.currentUser.email)||a.email||'';
   openModal('<h3>حسابي'+X+'</h3><p style="margin:0"><b>'+esc(a.displayName||a.username)+'</b> <span class="muted small" dir="ltr">'+esc(mail)+'</span></p><p class="muted small">'+esc(a.role==='admin'?'مدير':(a.title||'موظف'))+'</p><div>'+permBadges(a)+'</div>'+
-   '<div class="foot"><button class="btn pri" id="ins">📲 تثبيت كتطبيق على الجهاز</button></div><div class="foot"><button class="btn" id="cp">🔑 تغيير كلمة المرور</button><button class="btn danger" id="lo">تسجيل الخروج</button></div>',sh=>{sh.querySelector('#ins').onclick=()=>fbInstall();sh.querySelector('#lo').onclick=()=>logout('تم تسجيل الخروج');sh.querySelector('#cp').onclick=()=>fbReset(mail)});
+   '<div class="foot"><button class="btn pri" id="ins">📲 تثبيت كتطبيق على الجهاز</button></div><div class="foot"><button class="btn" id="cp">🔑 تغيير كلمة المرور</button><button class="btn" id="dv">💻 أجهزتي</button><button class="btn danger" id="lo">تسجيل الخروج</button></div><div class="foot" style="margin-top:0"><button class="btn danger ghost" id="loall">🚪 تسجيل الخروج من جميع الأجهزة الأخرى</button></div>',sh=>{sh.querySelector('#ins').onclick=()=>fbInstall();sh.querySelector('#lo').onclick=()=>logout('تم تسجيل الخروج');sh.querySelector('#cp').onclick=()=>fbReset(mail);sh.querySelector('#dv').onclick=()=>devModal(SESSION);sh.querySelector('#loall').onclick=()=>askConfirm('تسجيل خروج حسابك من كل الأجهزة الأخرى؟ يبقى هذا الجهاز فقط.','تسجيل الخروج',async()=>{const n=await devKick(SESSION,{except:DEV_ID});toast(n?'تم تسجيل الخروج من '+n+' جهاز ✓':'لا توجد أجهزة أخرى مسجّلة')})});
 }
 
 /* owner: run the move again from a full backup file (if it stopped half-way) */
@@ -6052,6 +6052,30 @@ checkSession=function(){if(SESSION&&!S.accounts.has(SESSION)&&FB_SRVACC<1){FB_SR
 
 (function fbLoginsSync(){if(!FBME||!FBME.admin||!S.accounts.size){setTimeout(fbLoginsSync,3000);return}
   (async()=>{for(const a of S.accounts.values()){if(a.email&&a.active!==false){try{const g=await FB_fs.doc('logins/'+a.username).get();if(!g.exists||g.data().e!==a.email)await fbLogin(a.username,a.email)}catch(e){}try{const r=await FB_fs.doc('reg/'+await fbSha(a.email)).get();if(!r.exists)await fbReg(a.email,true)}catch(e){}}}})()})();
+
+/* ===== signed-in devices: every device running the app keeps sess/{user}__{device} (label, last activity) and watches it;
+   when it is marked out (from «أجهزتي», «الخروج من جميع الأجهزة» or by the manager) the device signs itself out at once, or as soon as it is back online ===== */
+const DEV_ID=(()=>{try{let d=localStorage.getItem('dev_id');if(!d){d=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);localStorage.setItem('dev_id',d)}return d}catch(e){return 'x'+Math.random().toString(36).slice(2,10)}})();
+function devLabel(){const u=navigator.userAgent||'';const os=/iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u)&&navigator.maxTouchPoints>1?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?(/Mobile/.test(u)?'جوال Android':'تابلت Android'):/Windows/.test(u)?'كمبيوتر Windows':/Mac OS X|Macintosh/.test(u)?'Mac':/Linux/.test(u)?'Linux':'جهاز';
+  const br=/Edg\//.test(u)?'Edge':/Firefox\//.test(u)?'Firefox':/CriOS|Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':'متصفح';const app=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone?' · تطبيق':'';return os+' · '+br+app}
+let DEV_ON=false,DEV_UNSUB=null,DEV_T=null;
+const devRef=u=>FB_fs.doc('sess/'+u+'__'+DEV_ID);
+async function devStart(){if(DEV_ON||!SESSION||typeof FB_fs==='undefined')return;DEV_ON=true;const u=SESSION,r=devRef(u),now=new Date().toISOString();
+  try{const g=await r.get();await r.set({u,dev:DEV_ID,label:devLabel(),em:(window.FBME&&FBME.email)||'',first:g.exists&&!g.data().out?(g.data().first||now):now,seen:now,out:false})}catch(e){}
+  DEV_UNSUB=r.onSnapshot(sn=>{if(sn.exists&&sn.data().out===true){try{DEV_UNSUB&&DEV_UNSUB()}catch(e){}r.delete().catch(()=>{}).finally(()=>logout('تم تسجيل خروجك من هذا الجهاز'))}},()=>{});
+  DEV_T=setInterval(()=>{if(SESSION&&document.visibilityState==='visible')r.update({seen:new Date().toISOString()}).catch(()=>{})},5*60000)}
+setInterval(()=>{try{if(SESSION&&!DEV_ON)devStart()}catch(e){}},3000);
+/* marks a user's devices out (all, all but one, or a single one); returns how many */
+async function devKick(u,o={}){let n=0;try{const q=await FB_fs.collection('sess').where('u','==',u).get();for(const d of q.docs){const x=d.data();if(x.out)continue;if(o.except&&x.dev===o.except)continue;if(o.only&&x.dev!==o.only)continue;await d.ref.update({out:true,outBy:SESSION,outAt:new Date().toISOString()});n++}}catch(e){toast('تعذّر: '+(e.code||e.message))}return n}
+async function devModal(u){const me=u===SESSION,acc=S.accounts.get(u),nm=acc?(acc.displayName||u):u;
+  openModal('<h3>💻 '+(me?'أجهزتي':'أجهزة '+esc(nm))+X+'</h3><div id="dvl"><div class="empty">جارٍ التحميل…</div></div>',async sh=>{
+    const draw=async()=>{let L=[];try{L=(await FB_fs.collection('sess').where('u','==',u).get()).docs.map(d=>d.data()).filter(x=>!x.out).sort((a,b)=>String(b.seen).localeCompare(String(a.seen)))}catch(e){sh.querySelector('#dvl').innerHTML='<div class="note warn">تعذّر التحميل: '+esc(e.code||e.message)+'</div>';return}
+      const ago=t=>{const m=Math.round((Date.now()-new Date(t))/60000);return m<2?'الآن':m<60?'قبل '+m+' دقيقة':m<1440?'قبل '+Math.round(m/60)+' ساعة':'قبل '+Math.round(m/1440)+' يوم'};
+      sh.querySelector('#dvl').innerHTML=(L.length?'<div class="list">'+L.map(x=>'<div class="row" style="cursor:default"><div class="main"><div class="t">'+esc(x.label||'جهاز')+(x.dev===DEV_ID&&me?' <span class="badge ok" style="margin:0">هذا الجهاز</span>':'')+'</div><div class="s">آخر نشاط '+ago(x.seen)+' · أول دخول '+fmtDate(String(x.first||'').slice(0,10))+'</div></div><div class="end">'+(x.dev===DEV_ID&&me?'':'<button class="btn sm danger ghost" data-dvo="'+esc(x.dev)+'">خروج</button>')+'</div></div>').join('')+'</div>':'<div class="empty">لا توجد أجهزة مسجّلة'+(me?'':' — الموظف لم يفتح البرنامج منذ تفعيل هذه الميزة')+'</div>')+
+        (L.some(x=>!(x.dev===DEV_ID&&me))?'<div class="foot"><button class="btn danger" id="dvall">🚪 '+(me?'الخروج من جميع الأجهزة الأخرى':'تسجيل خروجه من جميع الأجهزة')+'</button></div>':'')+'<p class="small muted" style="margin-bottom:0">الجهاز المطفأ أو غير المتصل يخرج أول ما يتصل بالإنترنت.</p>';
+      sh.querySelectorAll('[data-dvo]').forEach(b=>b.onclick=async()=>{b.disabled=true;await devKick(u,{only:b.dataset.dvo});toast('تم ✓');draw()});
+      const al=sh.querySelector('#dvall');if(al)al.onclick=()=>askConfirm(me?'تسجيل خروج حسابك من كل الأجهزة الأخرى؟':'تسجيل خروج '+nm+' من كل أجهزته؟','تسجيل الخروج',async()=>{const n=await devKick(u,me?{except:DEV_ID}:{});toast('تم تسجيل الخروج من '+n+' جهاز ✓');draw()})};
+    draw()})}
 
 </script>
 </body>
