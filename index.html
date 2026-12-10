@@ -4459,7 +4459,9 @@ function handModal(){const users=staffAcc().filter(a=>a.username!==SESSION).sort
       const id='hd_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);sh.querySelector('#hds').disabled=true;
       if(await safe(()=>put('hand',id,{text,to:f.elements.to.value,prio:f.elements.prio.value,by:SESSION,at:new Date().toISOString(),acks:{}}))){closeModal();toast('تم إرسال التسليم ✓')}else sh.querySelector('#hds').disabled=false}})}
 /* ---- 🏷 shelf labels: A4 sheets of 21 labels (63.5 × 38.1 mm, the common L7160 layout), with the high-alert / look-alike / cold / controlled marks printed on them ---- */
-function lblItems(o){let L=items().filter(it=>!it.hidden);
+/* availability first (in stock / out of stock / all), then which items; a hand-picked list ignores availability */
+const lblAv=(it,av)=>av==='stock'?qtyOf(it)>0:av==='out'?!(qtyOf(it)>0):true;
+function lblItems(o){let L=items().filter(it=>!it.hidden);if(o.scope!=='pick')L=L.filter(it=>lblAv(it,o.av||'stock'));
   if(o.scope==='stock')L=L.filter(it=>qtyOf(it)>0);else if(o.scope==='cat')L=L.filter(it=>(it.cat||'')===o.cat);
   else if(o.scope==='risk')L=L.filter(it=>it.hiAlert||lasaOf(it).length);else if(o.scope==='pick')L=o.pick.map(id=>S.items.get(id)).filter(Boolean);
   if(o.scope!=='pick')L.sort((a,b)=>genLabel(a).localeCompare(genLabel(b)));
@@ -4599,15 +4601,18 @@ function debModal(id){const it=S.items.get(id);if(!it)return;const bs=batches(it
     sh.querySelector('#dbgo').onclick=async e=>{const o=get();if(f.elements.keep&&f.elements.keep.checked&&(o.ar!==(it.doseAr||'')||o.en!==(it.doseEn||'')))safe(()=>upd('items',id,{doseAr:o.ar,doseEn:o.en}));
       downloadPdf({title:'ملصق - '+itemLabel(it),build:async()=>{const c=await debCanvas(it,o);return pdfFromJpegs([zbJpeg(c)])}},e.currentTarget)}})}
 function lblModal(){const all=items().filter(it=>!it.hidden);const cats=[...new Set(all.map(i=>i.cat).filter(Boolean))].sort(catCmp);const shelves=[...new Set(all.map(i=>String(i.shelf||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
-  const o={scope:'stock',cat:cats[0]||'',shelf:shelves[0]||'',pick:[],border:true};
+  const o={scope:'all',av:'stock',cat:cats[0]||'',shelf:shelves[0]||'',pick:[],border:true};
   openModal('<h3>🏷 ملصقات الأصناف'+X+'</h3><p class="small muted" style="margin-top:0">ورق A4 — 21 ملصقاً في الصفحة (63.5×38.1 مم، مقاس ملصقات L7160 الشائع) أو ورق عادي يُقص على الإطار. الأصناف عالية الخطورة بشريط أحمر والمتشابهة بشريط برتقالي.</p>'+
-   '<div class="form"><div class="field full"><label>الأصناف</label><select class="input" id="lbs"><option value="stock">المتوفرة فقط</option><option value="all">كل الأصناف</option>'+(cats.length?'<option value="cat">تصنيف علاجي</option>':'')+'<option value="risk">عالية الخطورة والمتشابهة فقط</option><option value="pick">اختيار يدوي</option></select></div>'+
-   '<div class="field full" id="lbc" style="display:none"><label>التصنيف</label><select class="input" id="lbcs">'+cats.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></div>'+
+   '<div class="form"><div class="field full" id="lbaw"><label>1. التوفر</label><div class="chips" id="lbav" style="margin:0"><button type="button" class="chip on" data-av="stock">✅ المتوفرة</button><button type="button" class="chip" data-av="out">⛔ غير المتوفرة</button><button type="button" class="chip" data-av="all">الكل</button></div></div>'+
+   '<div class="field full"><label>2. الأصناف</label><select class="input" id="lbs"><option value="all">كل الأصناف</option>'+(cats.length?'<option value="cat">تصنيف علاجي</option>':'')+'<option value="risk">عالية الخطورة والمتشابهة فقط</option><option value="pick">اختيار يدوي (بدون فلتر التوفر)</option></select></div>'+
+   '<div class="field full" id="lbc" style="display:none"><label>3. التصنيف</label><select class="input" id="lbcs"></select></div>'+
    '<div class="field full" id="lbp" style="display:none"><label>اختر الأصناف</label><div id="lbpl"></div><input class="input" id="lbq" dir="auto" placeholder="ابحث لإضافة صنف…" autocomplete="off"><div id="lbr" class="list" style="max-height:200px;overflow:auto"></div></div>'+
    '<label class="check full"><input type="checkbox" id="lbb" checked> إطار متقطع للقص (للورق العادي)</label></div>'+
    '<div class="note small" id="lbn" style="margin-top:8px"></div><div class="foot"><button class="btn pri" id="lbgo">🖨 تنزيل PDF</button></div>',
   sh=>{const $=q=>sh.querySelector(q);
-    const upd2=()=>{o.scope=$('#lbs').value;o.cat=$('#lbcs').value;o.border=$('#lbb').checked;$('#lbc').style.display=o.scope==='cat'?'':'none';$('#lbp').style.display=o.scope==='pick'?'':'none';
+    const catOpts=()=>{const cur=$('#lbcs').value||o.cat;$('#lbcs').innerHTML=cats.map(c=>{const n=all.filter(it=>(it.cat||'')===c&&lblAv(it,o.av)).length;return '<option value="'+esc(c)+'"'+(c===cur?' selected':'')+(n?'':' disabled')+'>'+esc(c)+' ('+n+')</option>'}).join('');if($('#lbcs').selectedOptions[0]&&$('#lbcs').selectedOptions[0].disabled){const f=[...$('#lbcs').options].find(x=>!x.disabled);if(f)$('#lbcs').value=f.value}};
+    sh.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{o.av=b.dataset.av;sh.querySelectorAll('[data-av]').forEach(x=>x.classList.toggle('on',x===b));catOpts();upd2()});catOpts();
+    const upd2=()=>{o.scope=$('#lbs').value;o.cat=$('#lbcs').value;o.border=$('#lbb').checked;$('#lbc').style.display=o.scope==='cat'?'':'none';$('#lbp').style.display=o.scope==='pick'?'':'none';$('#lbaw').style.opacity=o.scope==='pick'?.45:1;
       const n=lblItems(o).length;$('#lbn').textContent=n?n+' ملصق — '+Math.ceil(n/21)+' صفحة':'لا توجد أصناف';$('#lbgo').disabled=!n};
     const drawPick=()=>{$('#lbpl').innerHTML=o.pick.map(id=>'<div class="row" style="padding:4px 0"><div class="main"><div class="t" dir="auto" style="text-align:start;font-weight:500">'+esc(itemLabel(S.items.get(id)))+'</div></div><button type="button" class="btn ghost sm" data-rm="'+esc(id)+'">✕</button></div>').join('');
       $('#lbpl').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{o.pick=o.pick.filter(x=>x!==b.dataset.rm);drawPick();upd2()})};
