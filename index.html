@@ -1720,12 +1720,16 @@ function movesIn(period,types){
   let all=[...S.moves.values()].filter(m=>!m.cancelled);
   if(types)all=all.filter(m=>types.includes(m.type));
   if(period==='all')return all;
+  {const r=String(period).match(/^r:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/);if(r)return all.filter(m=>{const k=dayKey(m.date);return k>=r[1]&&k<=r[2]})}
   if(period==='today'){const t=todayKey();return all.filter(m=>dayKey(m.date)===t)}
   const n=num(period);const from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-(n-1));
   return all.filter(m=>new Date(m.date)>=from);
 }
 function consumption(period){return dvMemo('consumption|'+[period].join('|'),()=>consumption0(period))}
-function consumption0(period){const agg={};movesIn(period,OUT_TYPES.concat(['adjust'])).filter(m=>m.reason!=='نقل تشغيلة').forEach(m=>(Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=m.type==='adjust'?(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+Math.max(0,-num(p.q)),0):int(l.qty);if(q)agg[l.mid]=(agg[l.mid]||0)+q}));return agg}
+/* a drop found by the weekly stock file in a batch already past its expiry date is the expired stock being taken out of the other system — not consumption */
+const consExpired=(m,p)=>m.type==='adjust'&&m.reason==='استهلاك من ملف'&&p.exp&&p.exp<dayKey(m.date);
+function consumption0(period){const agg={};movesIn(period,OUT_TYPES.concat(['adjust'])).filter(m=>m.reason!=='نقل تشغيلة'&&!/منتهي|إتلاف|اتلاف/.test(m.reason||'')).forEach(m=>(Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=m.type==='adjust'?(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+(consExpired(m,p)?0:Math.max(0,-num(p.q))),0):int(l.qty);if(q)agg[l.mid]=(agg[l.mid]||0)+q}));return agg}
+function consExpiredOut(period){const agg={};movesIn(period,['adjust']).forEach(m=>(Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+(consExpired(m,p)?Math.max(0,-num(p.q)):0),0);if(q)agg[l.mid]=(agg[l.mid]||0)+q}));return agg}
 
 /* ---------- strategic-plan KPIs: computed from the system's own data, with manual entries where no data source exists ---------- */
 const KPI_T={err:1,sat:90,exp:5,train:4,res:1};
@@ -5311,12 +5315,12 @@ function nameCols(mode,W){
 }
 function reportModal(build){
   const mode=lsGet('ph_repName')||'generic';const rep=typeof build==='function'?build(mode):build;
-  openModal('<h3>'+esc(rep.title)+X+'</h3>'+logosBlock()+'<p class="muted small">'+esc(S.settings.name)+' · '+fmtDate(todayKey())+(rep.sub?' · '+esc(rep.sub):'')+'</p>'+
+  openModal('<h3>'+esc(rep.title)+X+'</h3>'+logosBlock()+'<p class="muted small">'+esc(S.settings.name)+' · '+fmtDate(todayKey())+(rep.sub?' · '+esc(rep.sub):'')+'</p>'+(rep.pre||'')+
    (typeof build==='function'?'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span class="small muted">اسم الصنف:</span>'+[['generic','الاسم العلمي'],['trade','الاسم التجاري'],['both','الاثنين معاً']].map(([k,l])=>'<button class="chip '+(mode===k?'on':'')+'" data-rn="'+k+'">'+l+'</button>').join('')+'</div>':'')+
    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn pri" id="rpdf" '+(rep.rows.length?'':'disabled')+'>🖨 تنزيل PDF</button><button class="btn" id="rpc" '+(rep.rows.length?'':'disabled')+'>نسخ نصاً</button></div>'+
    (rep.rows.length?'<div style="overflow-x:auto"><table class="rc"><thead><tr>'+rep.head.map((h,i)=>'<th'+(i?' class="n"':'')+'>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rep.rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+(i?' class="n"':'')+' dir="auto">'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد بيانات</div>')+
    '<div class="foot"><button class="btn" data-act="closeModal">إغلاق</button></div>',
-  sh=>{sh.querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>{lsSet('ph_repName',b.dataset.rn);reportModal(build)});
+  sh=>{if(rep.bind)rep.bind(sh);sh.querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>{lsSet('ph_repName',b.dataset.rn);reportModal(build)});
        sh.querySelector('#rpc').onclick=()=>copyText([rep.title,S.settings.name+' — '+fmtDate(todayKey()),'',...rep.rows.map((r,i)=>(i+1)+'. '+r.join(' — '))].join('\n'));
        sh.querySelector('#rpdf').onclick=e=>downloadPdf(rep,e.currentTarget)});
 }
@@ -5525,10 +5529,16 @@ function repStock(){
   reportModal(mode=>{const nc=nameCols(mode,.42);const its=items().filter(inUse).slice().sort((a,b)=>nc.key(a).localeCompare(nc.key(b)));return {title:'كشف الجرد',sub:'الأرصدة كما في '+fmtDate(todayKey()),head:[...nc.head,'الرف','التشغيلات (الكمية)','الرصيد','الجرد الفعلي'],widths:[...nc.w,.08,.24,.12,.14],
     rows:its.map(it=>[...nc.vals(it),it.shelf||'—',batches(it).map(b=>(b.brand?b.brand+' ':'')+(b.b||'—')+' ('+b.q+')').join('، ')||'—',qtyOf(it)+' '+(it.unit||''),'']),sign:['القائم بالجرد','الصيدلي المسؤول','مدير الصيدلية']}});
 }
-function repCons(){
-  const cons=consumption(ST.period);
+const CONS_P=[['7','أسبوع'],['30','شهر'],['90','3 أشهر'],['365','سنة'],['c','مخصص']];
+function repCons(){const pk=ST.consP||'30';const t=todayKey();if(!ST.consA){ST.consA=addDaysK(t,-29);ST.consB=t}
+  const per=pk==='c'?'r:'+ST.consA+':'+ST.consB:pk,lbl=pk==='c'?'من '+fmtDate(ST.consA)+' إلى '+fmtDate(ST.consB):'آخر '+({'7':'7 أيام','30':'30 يوماً','90':'90 يوماً','365':'سنة'})[pk];
+  const cons=consumption(per),ex=consExpiredOut(per),exN=Object.keys(ex).length,exQ=Object.values(ex).reduce((a,b)=>a+b,0);
   const list=Object.entries(cons).map(([id,q])=>({it:S.items.get(id),q})).filter(x=>x.it).sort((a,b)=>b.q-a.q);
-  reportModal(mode=>{const nc=nameCols(mode,.68);return {title:'تقرير الاستهلاك',sub:PERIOD_LBL[ST.period],head:['#',...nc.head,'الكمية المستهلكة'],widths:[.07,...nc.w,.25],
+  reportModal(mode=>{const nc=nameCols(mode,.68);return {title:'تقرير الاستهلاك',sub:lbl,head:['#',...nc.head,'الكمية المستهلكة'],widths:[.07,...nc.w,.25],
+    pre:'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="small muted">الفترة:</span>'+CONS_P.map(([k,l])=>'<button class="chip '+(pk===k?'on':'')+'" data-cp="'+k+'">'+l+'</button>').join('')+'</div>'+
+      (pk==='c'?'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><label class="small muted">من <input type="date" class="input" id="cpa" value="'+ST.consA+'" style="width:auto;display:inline-block"></label><label class="small muted">إلى <input type="date" class="input" id="cpb" value="'+ST.consB+'" style="width:auto;display:inline-block"></label></div>':'')+
+      '<div class="note small" style="margin-bottom:10px">يُحسب من: الصرف للعيادات والمراجعين + النقص في ملف «بيان الأصناف» الأسبوعي.'+(exN?' <b>واستُبعد '+exQ+' وحدة من '+exN+' صنف</b> لأنها نقصت من تشغيلات منتهية الصلاحية (إخراج منتهي وليست استهلاكاً).':' التشغيلات المنتهية التي تُخرج من النظام لا تُحسب استهلاكاً.')+'</div>',
+    bind:sh=>{sh.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{ST.consP=b.dataset.cp;repCons()});const a=sh.querySelector('#cpa'),b=sh.querySelector('#cpb');if(a)a.onchange=()=>{if(a.value){ST.consA=a.value;if(ST.consB<a.value)ST.consB=a.value;repCons()}};if(b)b.onchange=()=>{if(b.value){ST.consB=b.value;if(ST.consA>b.value)ST.consA=b.value;repCons()}}},
     rows:list.map((x,i)=>[String(i+1),...nc.vals(x.it),x.q+' '+(x.it.unit||'')]),sign:['الصيدلي المسؤول','مدير الصيدلية']}});
 }
 function moveRep(m){
