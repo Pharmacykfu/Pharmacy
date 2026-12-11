@@ -1817,8 +1817,8 @@ function slowData(days){return dvMemo('slowData|'+[days].join('|'),()=>slowData0
 function slowData0(days){
   const now=Date.now(),cut=now-days*864e5,cut90=now-90*864e5;const used={},used90={},last={};let first=null;
   [...S.moves.values()].forEach(m=>{if(m.cancelled)return;const t=new Date(m.date).getTime();if(!isFinite(t))return;if(first===null||t<first)first=t;
-    if(!OUT_TYPES.includes(m.type)&&m.type!=='adjust')return;if(m.reason==='نقل تشغيلة')return;
-    (Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=m.type==='adjust'?(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+Math.max(0,-num(p.q)),0):int(l.qty);if(!q)return;
+    if(!OUT_TYPES.includes(m.type)&&m.type!=='adjust')return;if(m.reason==='نقل تشغيلة'||/منتهي|إتلاف|اتلاف/.test(m.reason||''))return;
+    (Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=m.type==='adjust'?(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+(consExpired(m,p)?0:Math.max(0,-num(p.q))),0):int(l.qty);if(!q)return;
       if(!last[l.mid]||t>last[l.mid])last[l.mid]=t;if(t>=cut)used[l.mid]=(used[l.mid]||0)+q;if(t>=cut90)used90[l.mid]=(used90[l.mid]||0)+q})});
   const rows=items().filter(it=>usableOf(it)>0).map(it=>{const q=usableOf(it),u90=used90[it.id]||0,perDay=u90/90;const b=batches(it).filter(x=>daysTo(x.exp)>=0)[0];
     return {it,q,used:used[it.id]||0,last:last[it.id]||null,cover:perDay>0?Math.round(q/perDay):null,exp:b?b.exp:'',expDays:b?daysTo(b.exp):null}});
@@ -4259,7 +4259,7 @@ const expThisMonth=it=>batches(it).filter(b=>b.q>0&&b.exp&&daysTo(b.exp)>=0&&b.e
 const isFileCons=x=>x&&x.type==='adjust'&&x.reason==='استهلاك من ملف';
 function topDispensed(a,b){return dvMemo('topDispensed|'+[a,b].join('|'),()=>topDispensed0(a,b))}
 function topDispensed0(a,b){const m=new Map();[...S.moves.values()].filter(x=>!x.cancelled&&(OUT_TYPES.includes(x.type)||isFileCons(x))).forEach(x=>{const d=dayKey(new Date(x.date||0));if(d<a||d>b)return;const fc=isFileCons(x);
-  (Array.isArray(x.items)?x.items:[]).forEach(l=>{if(!l.mid)return;const q=fc?-(l.parts||[]).reduce((s,p)=>s+Math.min(0,num(p.q)),0):num(l.qty);if(q<=0)return;const o=m.get(l.mid)||{mid:l.mid,name:l.name,unit:l.unit,q:0,n:0};o.q+=q;o.n++;m.set(l.mid,o)})});
+  (Array.isArray(x.items)?x.items:[]).forEach(l=>{if(!l.mid)return;const q=fc?-(l.parts||[]).reduce((s,p)=>s+(consExpired(x,p)?0:Math.min(0,num(p.q))),0):num(l.qty);if(q<=0)return;const o=m.get(l.mid)||{mid:l.mid,name:l.name,unit:l.unit,q:0,n:0};o.q+=q;o.n++;m.set(l.mid,o)})});
   return [...m.values()].sort((x,y)=>y.q-x.q)}
 const TOPP=[['week','هذا الأسبوع'],['month','هذا الشهر'],['m3','آخر 3 أشهر']];
 function topRange(p){const t=todayKey();if(p==='month')return [t.slice(0,8)+'01',t];if(p==='m3'){const d=new Date();d.setMonth(d.getMonth()-3);return [dayKey(d),t]}return [weekStart(new Date()),t]}
