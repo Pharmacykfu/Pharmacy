@@ -999,7 +999,7 @@ const OUT_TYPES=['dispense','clinic'];
 
 /* ---------- state ---------- */
 const LOGO={pharmacy:'',org:''};
-const S={hand:new Map(),dqi:new Map(),rem:new Map(),pmits:new Map(),ooh:new Map(),itemdel:new Map(),items:new Map(),moves:new Map(),accounts:new Map(),tasks:new Map(),duty:new Map(),temps:new Map(),sched:new Map(),leaves:new Map(),evals:new Map(),hrcfg:new Map(),lvfiles:new Map(),rx:new Map(),forms:new Map(),rxarc:new Map(),visits:new Map(),pwreq:new Map(),settings:{name:'قسم الخدمات الصيدلانية',loginName:'صيدلية مجمع العيادات الطبية',clinics:DEF_CLINICS.slice(),expiryDays:90,source:'المستودع الطبي'}};
+const S={hand:new Map(),dqi:new Map(),rem:new Map(),pmits:new Map(),ooh:new Map(),itemdel:new Map(),items:new Map(),moves:new Map(),accounts:new Map(),tasks:new Map(),duty:new Map(),temps:new Map(),sched:new Map(),leaves:new Map(),evals:new Map(),hrcfg:new Map(),lvfiles:new Map(),rx:new Map(),forms:new Map(),rxarc:new Map(),visits:new Map(),pwreq:new Map(),settings:{name:'قسم الخدمات الصيدلانية',loginName:'صيدلية مجمع العيادات الطبية',clinics:DEF_CLINICS.slice(),expiryDays:90,lowTol:10,source:'المستودع الطبي'}};
 const ST={hrYear:'',hrMonth:(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')})(),tab:'dash',q:'',cat:'',invBy:lsGet('ph_invBy')||'generic',filter:'all',dq:'',cart:[],dtype:'patient',patient:'',fileNo:'',clinic:'',doctor:'',rxNo:'',note:'',period:'30',logType:'all',logPeriod:'30',logQ:'',pharmacist:lsGet('ph_pharmacist')};
 let db=null,mode='loading',loadedOnce=false;
 /* data version: bumped whenever the data changes; heavy calculations are reused until it does (and at most for 10 minutes) */
@@ -1027,7 +1027,7 @@ function logoTrans(){if(LOGO_TV===LOGOV||!LOGO.pharmacy)return;const v=LOGOV;LOG
 const uiLogo=()=>{logoTrans();return LOGO.pharmacy?'<span class="ulogo"><img src="'+esc(LOGO_T.pharmacy||LOGO_U.pharmacy||LOGO.pharmacy)+'" alt="شعار الصيدلية"></span>':''};
 const logoImg=(k,cls)=>LOGO[k]?'<img'+(cls?' class="'+cls+'"':'')+' src="'+esc(LOGO_U[k]||LOGO[k])+'" alt="'+(k==='org'?'شعار الجهة':'شعار الصيدلية')+'">':'';
 function logosBlock(){return (LOGO.pharmacy||LOGO.org)?'<div class="logos"><span>'+logoImg('pharmacy')+'</span><span>'+logoImg('org')+'</span></div>':''}
-function setSettings(v){S.settings={name:String(v.name||'قسم الخدمات الصيدلانية'),loginName:String(v.loginName||'صيدلية مجمع العيادات الطبية'),clinics:Array.isArray(v.clinics)&&v.clinics.length?v.clinics.map(String):DEF_CLINICS.slice(),expiryDays:int(v.expiryDays)||90,source:String(v.source||'المستودع الطبي')}}
+function setSettings(v){S.settings={name:String(v.name||'قسم الخدمات الصيدلانية'),loginName:String(v.loginName||'صيدلية مجمع العيادات الطبية'),clinics:Array.isArray(v.clinics)&&v.clinics.length?v.clinics.map(String):DEF_CLINICS.slice(),expiryDays:int(v.expiryDays)||90,lowTol:v.lowTol!=null&&v.lowTol!==''?Math.max(0,Math.min(50,int(v.lowTol))):10,source:String(v.source||'المستودع الطبي')}}
 function errMsg(e){const c=e&&e.code;if(c==='invalid_argument')return 'تعذّر الحفظ: ليست لديك صلاحية التعديل';if(c==='quota_exceeded')return 'امتلأت سعة قاعدة البيانات';if(c==='resource_exhausted')return 'طلبات كثيرة، حاول بعد لحظات';return 'تعذّر الحفظ، تحقق من الاتصال'}
 const clean=o=>{const r={...o};delete r.id;return r};
 /* keep the two sides in step: a change to the emergency person in the daily schedule updates the roster, and a roster change updates the day */
@@ -1104,20 +1104,16 @@ function genGroups(){const now=Date.now();if(GCACHE.m&&(GCACHE.v===DV||now-GCACH
 const genAlts=it=>{const k=grpKey(it);const g=genGroups().get(k);return g?g.its.filter(x=>x.id!==it.id&&usableOf(x)>0):[]};
 const genQty=it=>{const k=grpKey(it);const g=k&&genGroups().get(k);return g?g.q:usableOf(it)};
 /* shortages split: still some stock (low) → low and near expiry (soon) → nothing left (out); shown in that order */
-/* daily use per item over the last 90 days (or since the first recorded use, when the data is newer) */
-function useRate(){return dvMemo('useRate',()=>{const t=todayKey();let first=t;[...S.moves.values()].forEach(m=>{if(m.cancelled)return;if(OUT_TYPES.includes(m.type)||isFileCons(m)){const d=dayKey(new Date(m.date||0));if(d<first)first=d}});
-  const span=Math.max(7,Math.min(90,Math.round((new Date(t+'T12:00:00')-new Date(first+'T12:00:00'))/864e5)));const c=consumption('r:'+addDaysK(t,-span)+':'+t);const r={};Object.keys(c).forEach(k=>r[k]=c[k]/span);return r})}
-const grpRate=it=>{const R=useRate(),k=grpKey(it),g=k&&genGroups().get(k);return (g&&g.its.length>1?g.its:[it]).reduce((a,x)=>a+(R[x.id]||0),0)};
-/* critical: under half the minimum, or the stock lasts under a month at the current rate of use */
-const lowCrit=it=>{const q=genQty(it),mn=int(it.minQty);if(q<mn*0.5)return true;const r=grpRate(it);return r>0&&q/r<30};
-const lowKind=it=>genQty(it)<=0?'out':soonBatches(it).length?'soon':lowCrit(it)?'crit':'low';
-const LOW_K=[['crit','حرج'],['low','تحت الحد'],['soon','قريب الانتهاء'],['out','نفد']];
-const lowOrd=(a,b,nm)=>{const ka=lowKind(a),kb=lowKind(b),o={crit:0,low:1,soon:2,out:3};if(ka!==kb)return o[ka]-o[kb];
-  if(ka==='low'||ka==='crit'){const r=it=>genQty(it)/Math.max(1,int(it.minQty));const d=r(a)-r(b);if(d)return d}return nm(a).localeCompare(nm(b))};
-const isLow=it=>{if(it.hidden)return false;if(usableOf(it)>int(it.minQty))return false;
+const lowKind=it=>genQty(it)<=0?'out':soonBatches(it).length?'soon':'low';
+const LOW_K=[['low','منخفض'],['soon','قريب الانتهاء'],['out','نفد']];
+const lowOrd=(a,b,nm)=>{const ka=lowKind(a),kb=lowKind(b),o={low:0,soon:1,out:2};if(ka!==kb)return o[ka]-o[kb];
+  if(ka==='low'){const r=it=>genQty(it)/Math.max(1,int(it.minQty));const d=r(a)-r(b);if(d)return d}return nm(a).localeCompare(nm(b))};
+/* tolerance: a small dip under the minimum (settings, % of the minimum) is not a shortage */
+const lowLim=mn=>int(mn)*(1-(S.settings.lowTol||0)/100);
+const isLow=it=>{if(it.hidden)return false;if(usableOf(it)>lowLim(it.minQty))return false;
   const k=grpKey(it);const g=k&&genGroups().get(k);if(!g||g.its.length<2)return true;
   /* several trade names: short only if the group total is at or below the minimum; report it once (on the item holding most stock) */
-  if(g.q>g.min)return false;return !g.lead||g.lead===it.id};
+  if(g.q>lowLim(g.min))return false;return !g.lead||g.lead===it.id};
 /* hidden = not provided now (or replaced by an alternative): off the items list, shortages, slow-moving and order lists; still shown wherever it has stock */
 const inUse=it=>!it.hidden||qtyOf(it)>0;
 const items=()=>[...S.items.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
@@ -1176,7 +1172,7 @@ function badgesFor(it){
   if(it.needs)b+='<span class="badge warn">يحتاج إكمال</span>';
   const alt=u<=int(it.minQty)?genAlts(it):[];
   if(alt.length&&!isLow(it))b+='<span class="badge ok" title="'+esc(alt.map(x=>itemLabel(x)+' ('+usableOf(x)+')').join('، '))+'">بديل متوفر: '+esc(itemLabel(alt[0]))+'</span>';
-  else if(u<=0&&!it.hidden)b+='<span class="badge danger">نفد</span>';else if(isLow(it))b+=lowKind(it)==='crit'?'<span class="badge danger">حرج</span>':'<span class="badge warn">تحت الحد</span>';
+  else if(u<=0&&!it.hidden)b+='<span class="badge danger">نفد</span>';else if(isLow(it))b+='<span class="badge warn">منخفض</span>';
   if(it.controlled)b+='<span class="badge brand">مراقَب</span>';
   b+=riskBadges(it);
   if(it.cold)b+='<span class="badge">❄︎ تبريد</span>';
@@ -5857,7 +5853,7 @@ async function fullExport(btn){if(mode!=='cloud'){toast('متاح في النس�
 function settingsModal(){
   const st=S.settings;
   openModal('<h3>الإعدادات'+X+'</h3>'+(isMgr()?'<button class="btn pri" style="width:100%;justify-content:space-between;margin-bottom:12px" data-act="goUsers"><span>👥 المستخدمون والصلاحيات</span><span>'+(pwReqs().length?'<span class="badge danger" style="margin:0">'+pwReqs().length+' طلب</span> ':'')+'‹</span></button>':'')+'<form id="stf" class="form">'+fld('الاسم في صفحة الدخول','loginName',st.loginName||'صيدلية مجمع العيادات الطبية','','full')+fld('اسم المنشأة / الصيدلية (أعلى البرنامج والتقارير)','name',st.name,'','full')+
-   fld('الجهة الموردة الافتراضية','source',st.source)+fld('التنبيه قبل الانتهاء (يوم)','expiryDays',st.expiryDays,'type="number" min="1" step="1"')+
+   fld('الجهة الموردة الافتراضية','source',st.source)+fld('التنبيه قبل الانتهاء (يوم)','expiryDays',st.expiryDays,'type="number" min="1" step="1"')+fld('هامش السماح للنواقص (%) — لا يُعدّ الصنف منخفضاً إلا إذا نزل عن الحد الأدنى بأكثر من هذه النسبة','lowTol',st.lowTol,'type="number" min="0" max="50" step="1"')+
    '</form>'+
    '<div class="foot"><button class="btn pri" id="sts">حفظ الإعدادات</button></div><div class="hl"></div>'+
    '<h3 style="font-size:15px">الشعارات</h3><div class="grid" style="gap:10px">'+[['pharmacy','شعار الصيدلية'],['org','شعار الجهة']].map(([k,l])=>'<div class="logo-up"><div class="pv">'+(LOGO[k]?logoImg(k):'<span class="muted small">لا يوجد</span>')+'</div><div class="tx"><b>'+l+'</b><div class="small muted">PNG أو JPG — يُفضّل بخلفية شفافة</div></div><label class="btn sm" style="cursor:pointer">'+(LOGO[k]?'تغيير':'رفع')+'<input type="file" accept="image/png,image/jpeg,image/webp" data-logo="'+k+'" hidden></label>'+(LOGO[k]?'<button class="btn sm danger" data-rmlogo="'+k+'">حذف</button>':'')+'</div>').join('')+'</div><div class="hl"></div>'+
@@ -5868,7 +5864,7 @@ function settingsModal(){
    (mode==='local'?'<div class="foot"><button class="btn" id="exp">نسخ نسخة احتياطية</button><label class="btn" style="cursor:pointer">استيراد نسخة<input type="file" id="imp" accept=".json,.txt,application/json" hidden></label></div>':''),
   sh=>{
     sh.querySelector('#sts').onclick=async()=>{const d=Object.fromEntries(new FormData(sh.querySelector('#stf')));
-      const o={name:d.name.trim()||'قسم الخدمات الصيدلانية',loginName:d.loginName.trim()||'صيدلية مجمع العيادات الطبية',source:d.source.trim()||'المستودع الطبي',expiryDays:int(d.expiryDays)||90,clinics:S.settings.clinics};
+      const o={name:d.name.trim()||'قسم الخدمات الصيدلانية',loginName:d.loginName.trim()||'صيدلية مجمع العيادات الطبية',source:d.source.trim()||'المستودع الطبي',expiryDays:int(d.expiryDays)||90,lowTol:Math.max(0,Math.min(50,int(d.lowTol))),clinics:S.settings.clinics};
       if(await safe(()=>saveSettings(o))){closeModal();toast('تم حفظ الإعدادات')}};
     sh.querySelectorAll('[data-logo]').forEach(inp=>inp.onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=await shrinkImage(f);LOGO[inp.dataset.logo]=d;if(await safe(saveLogos)){toast('تم حفظ الشعار');settingsModal()}}catch(err){toast('تعذّر قراءة الصورة')}});
     sh.querySelectorAll('[data-rmlogo]').forEach(b=>b.onclick=async()=>{LOGO[b.dataset.rmlogo]='';if(await safe(saveLogos)){toast('تم حذف الشعار');settingsModal()}});
