@@ -4919,7 +4919,7 @@ function pilModal(id){const it=S.items.get(id);if(!it)return;const L=it.leaf,can
     const up=sh.querySelector('#plup');if(up)up.onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('جارٍ رفع النشرة…');try{const r=await arcUpload(f);if(await safe(()=>upd('items',id,{leaf:{fileId:r.fileId,name:f.name,type:r.fileType}}))){if(L&&L.fileId)getAssets().then(a=>a&&a.delete(L.fileId)).catch(()=>{});toast('تم حفظ النشرة ✓');pilModal(id)}}catch(x){toast(x&&x.message==='big'?'الملف أكبر من 10 ميجابايت':'تعذّر رفع الملف')}};
     const dl=sh.querySelector('#pldel');if(dl)dl.onclick=()=>askConfirm('حذف النشرة المحفوظة لهذا الصنف؟','حذف',async()=>{if(await safe(()=>upd('items',id,{leaf:null}))){getAssets().then(a=>a&&a.delete(L.fileId)).catch(()=>{});toast('تم الحذف');pilModal(id)}})})}
 /* ---------- warehouse stock («موجودات المستودع»): a snapshot imported from the other system's file, for reference only (does not touch pharmacy stock); usable / near expiry / expired kept apart ---------- */
-const WH_NEAR=90,WHG={k:'',m:new Map()},WH_PAGE=120;
+const WH_NEAR=90,WH_PAGE=120;
 const whCur=()=>{const w=S.hrcfg&&S.hrcfg.get&&S.hrcfg.get('whstock');return w&&Array.isArray(w.rows)?w:null};
 const whState=r=>{if(!r.exp)return 'ok';const d=daysTo(r.exp);return d<0?'exp':d<=WH_NEAR?'near':'ok'};
 const WH_T={ok:['✅','الصالح'],near:['⏳','قريبة الانتهاء ('+WH_NEAR+' يوماً)'],exp:['⛔','المنتهي']};
@@ -4935,30 +4935,22 @@ function whParse0(items){const out=[];const pages={};items.forEach(it=>{(pages[i
       const name=lat.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();const q=nums.length?nums[0]:0;
       if(name.length>=3&&q>0)out.push({n:name,q:Math.round(q),exp})})});
   return out}
-function whMatch(W){const idx=buildIndex(),m=new Map();W.rows.forEach(r=>{if(m.has(r.n))return;const it=matchRow(idx,r.n,'','');m.set(r.n,it&&it.generic?genLabel(it):'')});WHG.k=W.at+'|'+S.items.size;WHG.m=m;return m}
-function whModal(){const W=whCur(),q=String(ST.whQ||'').trim().toLowerCase(),tab=ST.whT||'ok',can=isMgr()||P('items'),nm=lsGet('ph_repName')||'generic';
-  /* the file names items by trade name: the scientific name comes from the matching item in the pharmacy's list, when there is one */
-  /* matching ~700 names to the item list is the slow part: done once per file and item list, then kept */
-  const gk=W?W.at+'|'+S.items.size:'';const saved=W&&W.rows.some(r=>r.g!==undefined);
-  if(W&&!saved&&WHG.k!==gk){if(!WHG.busy){WHG.busy=1;openModal('<h3>🏬 موجودات المستودع'+X+'</h3><div class="empty">جارٍ التحميل…</div>');setTimeout(()=>{try{whMatch(W);if(isMgr()||P('items'))put('hrcfg','whstock',{...W,rows:W.rows.map(r=>({...r,g:WHG.m.get(r.n)||''}))}).catch(()=>{})}finally{WHG.busy=0}whModal()},30)}return}
-  const rows=W?W.rows.map(r=>({...r,st:whState(r),_g:saved?(r.g||''):(WHG.m.get(r.n)||'')})):[];
-  const nmTxt=r=>nm==='trade'?r.n:nm==='generic'?(r._g||r.n):r.n,nmSub=r=>nm==='both'?(r._g||''):nm==='generic'&&r._g?'':'';const cnt={ok:0,near:0,exp:0};rows.forEach(r=>cnt[r.st]++);
-  const vis=rows.filter(r=>r.st===tab&&(!q||(String(r.n)+' '+String(r._g||'')).toLowerCase().includes(q))).sort((a,b)=>tab==='ok'?String(nmTxt(a)).localeCompare(nmTxt(b)):String(a.exp).localeCompare(b.exp));
-  const nc=nm==='both'?{head:['الاسم التجاري','الاسم العلمي'],w:[.36,.3],v:r=>[r.n,r._g||'—']}:{head:[nm==='trade'?'الاسم التجاري':'الاسم العلمي'],w:[.66],v:r=>[nmTxt(r)]};
-  openModal('<h3>🏬 موجودات المستودع'+X+'</h3>'+(W?'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><button class="btn pri" id="whpdf">🖨 تنزيل PDF</button><span class="small muted">اسم الصنف:</span>'+[['generic','الاسم العلمي'],['trade','الاسم التجاري'],['both','الاثنين معاً']].map(([k,l])=>'<button class="chip '+(nm===k?'on':'')+'" data-whn="'+k+'">'+l+'</button>').join('')+'</div>':'')+
+function whModal(){const W=whCur(),q=String(ST.whQ||'').trim().toLowerCase(),tab=ST.whT||'ok',can=isMgr()||P('items');
+  const rows=W?W.rows.map(r=>({...r,st:whState(r)})):[];const cnt={ok:0,near:0,exp:0};rows.forEach(r=>cnt[r.st]++);
+  const vis=rows.filter(r=>r.st===tab&&(!q||String(r.n).toLowerCase().includes(q))).sort((a,b)=>tab==='ok'?String(a.n).localeCompare(b.n):String(a.exp).localeCompare(b.exp));
+  openModal('<h3>🏬 موجودات المستودع'+X+'</h3>'+(W?'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><button class="btn pri" id="whpdf">🖨 تنزيل PDF</button></div>':'')+
    (W?'<div class="small muted" style="margin-bottom:8px">آخر تحديث: '+fmtDate(dayKey(new Date(W.at)))+' · '+esc(W.file||'')+' · '+rows.length+' سطر — للاطلاع فقط، لا يغيّر أرصدة الصيدلية</div>':'<div class="note" style="margin-bottom:10px">لم يُستورد ملف المستودع بعد. اسحب تقرير موجودات المستودع من النظام الآخر وارفعه هنا.</div>')+
    (can?'<label class="btn'+(W?'':' pri')+'" style="cursor:pointer;margin-bottom:10px">📥 '+(W?'تحديث من ملف جديد':'استيراد ملف المستودع')+'<input type="file" id="whf" accept=".pdf,application/pdf" hidden></label>':'')+
    (W?'<div class="chips" style="margin-bottom:8px">'+Object.keys(WH_T).map(k=>'<button class="chip '+(tab===k?'on':'')+'" data-wht="'+k+'">'+WH_T[k][0]+' '+WH_T[k][1]+' ('+cnt[k]+')</button>').join('')+'</div>'+
      '<input class="input" id="whq" placeholder="ابحث باسم الصنف…" value="'+esc(ST.whQ||'')+'" style="margin-bottom:8px">'+
-     '<div class="list" style="max-height:52vh;overflow:auto">'+(vis.length?vis.slice(0,ST.whN||WH_PAGE).map(r=>'<div class="row" style="cursor:default"><div class="main"><div class="t" dir="ltr" style="text-align:left;white-space:normal">'+esc(nmTxt(r))+'</div>'+(nmSub(r)?'<div class="s" dir="ltr" style="text-align:left">'+esc(nmSub(r))+'</div>':'')+'</div><div class="end" style="text-align:end"><b>'+r.q+'</b>'+(r.u?' '+esc(r.u):'')+'<div class="small '+(r.st==='exp'?'':'muted')+'" style="'+(r.st==='exp'?'color:var(--danger)':r.st==='near'?'color:var(--warn)':'')+'" dir="ltr">'+(r.exp?fmtDate(r.exp):'—')+'</div></div></div>').join('')+(vis.length>(ST.whN||WH_PAGE)?'<div class="foot" style="margin:8px 0"><button class="btn" id="whmore">عرض المزيد ('+(vis.length-(ST.whN||WH_PAGE))+')</button></div>':''):'<div class="empty">لا يوجد</div>')+'</div>'+
+     '<div class="list" style="max-height:52vh;overflow:auto">'+(vis.length?vis.slice(0,ST.whN||WH_PAGE).map(r=>'<div class="row" style="cursor:default"><div class="main"><div class="t" dir="ltr" style="text-align:left;white-space:normal">'+esc(r.n)+'</div></div><div class="end" style="text-align:end"><b>'+r.q+'</b>'+(r.u?' '+esc(r.u):'')+'<div class="small '+(r.st==='exp'?'':'muted')+'" style="'+(r.st==='exp'?'color:var(--danger)':r.st==='near'?'color:var(--warn)':'')+'" dir="ltr">'+(r.exp?fmtDate(r.exp):'—')+'</div></div></div>').join('')+(vis.length>(ST.whN||WH_PAGE)?'<div class="foot" style="margin:8px 0"><button class="btn" id="whmore">عرض المزيد ('+(vis.length-(ST.whN||WH_PAGE))+')</button></div>':''):'<div class="empty">لا يوجد</div>')+'</div>'+
      '':''),
-  sh=>{sh.querySelectorAll('[data-wht]').forEach(b=>b.onclick=()=>{ST.whT=b.dataset.wht;ST.whN=0;whModal()});const mo=sh.querySelector('#whmore');if(mo)mo.onclick=()=>{ST.whN=(ST.whN||WH_PAGE)+WH_PAGE*3;whModal()};sh.querySelectorAll('[data-whn]').forEach(b=>b.onclick=()=>{lsSet('ph_repName',b.dataset.whn);whModal()});
+  sh=>{sh.querySelectorAll('[data-wht]').forEach(b=>b.onclick=()=>{ST.whT=b.dataset.wht;ST.whN=0;whModal()});const mo=sh.querySelector('#whmore');if(mo)mo.onclick=()=>{ST.whN=(ST.whN||WH_PAGE)+WH_PAGE*3;whModal()};
     const qi=sh.querySelector('#whq');if(qi)qi.onchange=()=>{ST.whQ=qi.value;ST.whN=0;whModal()};
-    const pb=sh.querySelector('#whpdf');if(pb)pb.onclick=e=>downloadPdf({title:'موجودات المستودع — '+WH_T[tab][1],sub:'حسب ملف '+fmtDate(dayKey(new Date(W.at))),head:['#',...nc.head,'الكمية','الانتهاء'],widths:[.07,...nc.w,.12,.15],rows:vis.map((r,i)=>[String(i+1),...nc.v(r),r.q+(r.u?' '+r.u:''),r.exp?fmtDate(r.exp):'—'])},e.currentTarget);
+    const pb=sh.querySelector('#whpdf');if(pb)pb.onclick=e=>downloadPdf({title:'موجودات المستودع — '+WH_T[tab][1],sub:'حسب ملف '+fmtDate(dayKey(new Date(W.at))),head:['#','الصنف','الكمية','الانتهاء'],widths:[.07,.66,.12,.15],rows:vis.map((r,i)=>[String(i+1),r.n,r.q+(r.u?' '+r.u:''),r.exp?fmtDate(r.exp):'—'])},e.currentTarget);
     const f=sh.querySelector('#whf');if(f)f.onchange=async e=>{const fl=e.target.files[0];if(!fl)return;toast('جارٍ قراءة الملف…');
       try{const R=whParse(await pdfTextItems(await fl.arrayBuffer()));if(!R.length)throw 0;
         const c={ok:0,near:0,exp:0};R.forEach(r=>c[whState(r)]++);
-        {const m=whMatch({rows:R,at:''});R.forEach(r=>r.g=m.get(r.n)||'')}WHG.k='';
         askConfirm('قرأت '+R.length+' سطراً: ✅ '+c.ok+' صالح · ⏳ '+c.near+' قريب الانتهاء · ⛔ '+c.exp+' منتهي'+(R.some(r=>!r.exp)?' — بعض الأسطر بدون تاريخ انتهاء':'')+'. حفظها كموجودات المستودع الحالية؟','حفظ',async()=>{if(await safe(()=>put('hrcfg','whstock',{rows:R,at:new Date().toISOString(),file:fl.name,by:SESSION}))){toast('تم تحديث موجودات المستودع ✓');ST.whT='ok';whModal()}})}
       catch(x){toast('لم أتمكن من قراءة الأصناف من هذا الملف — أرسله لـ Claude ليضبط القراءة عليه')}}})}
 function itemView(id){
