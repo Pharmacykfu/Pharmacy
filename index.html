@@ -5583,8 +5583,11 @@ function moveRep(m){
   const t=MT[m.type]||{l:m.type};const its=Array.isArray(m.items)?m.items:[];
   const meta=[['رقم السند',m.no],['التاريخ',fmtDT(m.date)],['رقم الملف',m.fileNo],[m.type==='clinic'?'المستلم':'المريض',m.patient],['العيادة',m.clinic],['الطبيب',m.doctor],[m.type==='clinic'?'رقم الطلب':'رقم الوصفة',m.rxNo],['الجهة',m.source],['الاسم التجاري المستلم',m.brand],['السبب',m.reason],['رقم المستند',m.docNo],['ملاحظات',m.note]].filter(x=>x[1]);
   if(m.cancelled)meta.push(['الحالة','ملغى']);
-  return {title:'سند '+t.l,meta,head:['#','الصنف','التشغيلة','الكمية'],widths:[.07,.5,.2,.23],
-    rows:its.map((l,i)=>[String(i+1),String(l.name),(Array.isArray(l.parts)?l.parts:[]).map(p=>p.b||'—').join('، '),(m.type==='adjust'&&num(l.qty)>0?'+':'')+num(l.qty)+' '+(l.unit||'')]),
+  const adj=m.type==='adjust',PS=l=>Array.isArray(l.parts)?l.parts:[];
+  /* adjustments show each batch's expiry date (with its own change when the line touches more than one) */
+  const expCol=l=>{const ps=PS(l).filter(p=>p.exp||num(p.q));if(!ps.length)return '—';if(ps.length===1)return ps[0].exp?fmtDate(ps[0].exp):'—';return ps.map(p=>(p.exp?fmtDate(p.exp):'—')+' ('+(num(p.q)>0?'+':'')+num(p.q)+')').join('، ')};
+  return {title:adj?t.l:'سند '+t.l,meta,head:['#','الصنف',adj?'تاريخ الانتهاء':'التشغيلة','الكمية'],widths:adj?[.07,.45,.28,.2]:[.07,.5,.2,.23],
+    rows:its.map((l,i)=>[String(i+1),String(l.name),adj?expCol(l):PS(l).map(p=>p.b||'—').join('، '),(m.type==='adjust'&&num(l.qty)>0?'+':'')+num(l.qty)+' '+(l.unit||'')]),
     sign:m.type==='dispense'?['الصيدلي: '+(m.by||''),'توقيع المستلم']:['الصيدلي: '+(m.by||''),'المستلم','الختم']};
 }
 
