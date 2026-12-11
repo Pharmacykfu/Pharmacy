@@ -1104,10 +1104,16 @@ function genGroups(){const now=Date.now();if(GCACHE.m&&(GCACHE.v===DV||now-GCACH
 const genAlts=it=>{const k=grpKey(it);const g=genGroups().get(k);return g?g.its.filter(x=>x.id!==it.id&&usableOf(x)>0):[]};
 const genQty=it=>{const k=grpKey(it);const g=k&&genGroups().get(k);return g?g.q:usableOf(it)};
 /* shortages split: still some stock (low) → low and near expiry (soon) → nothing left (out); shown in that order */
-const lowKind=it=>genQty(it)<=0?'out':soonBatches(it).length?'soon':'low';
-const LOW_K=[['low','منخفض'],['soon','قريب الانتهاء'],['out','نفد']];
-const lowOrd=(a,b,nm)=>{const ka=lowKind(a),kb=lowKind(b),o={low:0,soon:1,out:2};if(ka!==kb)return o[ka]-o[kb];
-  if(ka==='low'){const r=it=>genQty(it)/Math.max(1,int(it.minQty));const d=r(a)-r(b);if(d)return d}return nm(a).localeCompare(nm(b))};
+/* daily use per item over the last 90 days (or since the first recorded use, when the data is newer) */
+function useRate(){return dvMemo('useRate',()=>{const t=todayKey();let first=t;[...S.moves.values()].forEach(m=>{if(m.cancelled)return;if(OUT_TYPES.includes(m.type)||isFileCons(m)){const d=dayKey(new Date(m.date||0));if(d<first)first=d}});
+  const span=Math.max(7,Math.min(90,Math.round((new Date(t+'T12:00:00')-new Date(first+'T12:00:00'))/864e5)));const c=consumption('r:'+addDaysK(t,-span)+':'+t);const r={};Object.keys(c).forEach(k=>r[k]=c[k]/span);return r})}
+const grpRate=it=>{const R=useRate(),k=grpKey(it),g=k&&genGroups().get(k);return (g&&g.its.length>1?g.its:[it]).reduce((a,x)=>a+(R[x.id]||0),0)};
+/* critical: under half the minimum, or the stock lasts under a month at the current rate of use */
+const lowCrit=it=>{const q=genQty(it),mn=int(it.minQty);if(q<mn*0.5)return true;const r=grpRate(it);return r>0&&q/r<30};
+const lowKind=it=>genQty(it)<=0?'out':soonBatches(it).length?'soon':lowCrit(it)?'crit':'low';
+const LOW_K=[['crit','حرج'],['low','تحت الحد'],['soon','قريب الانتهاء'],['out','نفد']];
+const lowOrd=(a,b,nm)=>{const ka=lowKind(a),kb=lowKind(b),o={crit:0,low:1,soon:2,out:3};if(ka!==kb)return o[ka]-o[kb];
+  if(ka==='low'||ka==='crit'){const r=it=>genQty(it)/Math.max(1,int(it.minQty));const d=r(a)-r(b);if(d)return d}return nm(a).localeCompare(nm(b))};
 const isLow=it=>{if(it.hidden)return false;if(usableOf(it)>int(it.minQty))return false;
   const k=grpKey(it);const g=k&&genGroups().get(k);if(!g||g.its.length<2)return true;
   /* several trade names: short only if the group total is at or below the minimum; report it once (on the item holding most stock) */
@@ -1170,7 +1176,7 @@ function badgesFor(it){
   if(it.needs)b+='<span class="badge warn">يحتاج إكمال</span>';
   const alt=u<=int(it.minQty)?genAlts(it):[];
   if(alt.length&&!isLow(it))b+='<span class="badge ok" title="'+esc(alt.map(x=>itemLabel(x)+' ('+usableOf(x)+')').join('، '))+'">بديل متوفر: '+esc(itemLabel(alt[0]))+'</span>';
-  else if(u<=0&&!it.hidden)b+='<span class="badge danger">نفد</span>';else if(isLow(it))b+='<span class="badge warn">منخفض</span>';
+  else if(u<=0&&!it.hidden)b+='<span class="badge danger">نفد</span>';else if(isLow(it))b+=lowKind(it)==='crit'?'<span class="badge danger">حرج</span>':'<span class="badge warn">تحت الحد</span>';
   if(it.controlled)b+='<span class="badge brand">مراقَب</span>';
   b+=riskBadges(it);
   if(it.cold)b+='<span class="badge">❄︎ تبريد</span>';
