@@ -1739,7 +1739,7 @@ const consWin=()=>consCfg().w;
 const pullCut=k=>{const c=consCfg();if(c.m==='d')return addDaysK(k,c.w);const d=new Date(k+'T12:00:00');return dayKey(new Date(d.getFullYear(),d.getMonth()+(c.m==='m2'?3:2),0))};
 const pullTxt=()=>{const c=consCfg();return c.m==='d'?'باقي على انتهائها '+c.w+' يوماً أو أقل':c.m==='m2'?'تنتهي هذا الشهر أو خلال الشهرين القادمين':'تنتهي هذا الشهر أو الشهر القادم'};
 const consExpired=(m,p)=>m.type==='adjust'&&m.reason==='استهلاك من ملف'&&p.exp&&p.exp<=pullCut(dayKey(m.date));
-function consumption0(period){const agg={};movesIn(period,OUT_TYPES.concat(['adjust'])).filter(m=>m.reason!=='نقل تشغيلة'&&!/منتهي|إتلاف|اتلاف/.test(m.reason||'')).forEach(m=>(Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=m.type==='adjust'?(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+(consExpired(m,p)?0:Math.max(0,-num(p.q))),0):int(l.qty);if(q)agg[l.mid]=(agg[l.mid]||0)+q}));return agg}
+function consumption0(period){const agg={};movesIn(period,OUT_TYPES.concat(['adjust'])).filter(m=>m.reason!=='نقل تشغيلة'&&!/منتهي|إتلاف|اتلاف|إرجاع/.test(m.reason||'')).forEach(m=>(Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=m.type==='adjust'?(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+(consExpired(m,p)?0:Math.max(0,-num(p.q))),0):int(l.qty);if(q)agg[l.mid]=(agg[l.mid]||0)+q}));return agg}
 function consExpiredOut(period){const agg={};movesIn(period,['adjust']).forEach(m=>(Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+(consExpired(m,p)?Math.max(0,-num(p.q)):0),0);if(q)agg[l.mid]=(agg[l.mid]||0)+q}));return agg}
 
 /* ---------- strategic-plan KPIs: computed from the system's own data, with manual entries where no data source exists ---------- */
@@ -1824,7 +1824,7 @@ function slowData(days){return dvMemo('slowData|'+[days].join('|'),()=>slowData0
 function slowData0(days){
   const now=Date.now(),cut=now-days*864e5,cut90=now-90*864e5;const used={},used90={},last={};let first=null;
   [...S.moves.values()].forEach(m=>{if(m.cancelled)return;const t=new Date(m.date).getTime();if(!isFinite(t))return;if(first===null||t<first)first=t;
-    if(!OUT_TYPES.includes(m.type)&&m.type!=='adjust')return;if(m.reason==='نقل تشغيلة'||/منتهي|إتلاف|اتلاف/.test(m.reason||''))return;
+    if(!OUT_TYPES.includes(m.type)&&m.type!=='adjust')return;if(m.reason==='نقل تشغيلة'||/منتهي|إتلاف|اتلاف|إرجاع/.test(m.reason||''))return;
     (Array.isArray(m.items)?m.items:[]).forEach(l=>{const q=m.type==='adjust'?(Array.isArray(l.parts)?l.parts:[]).reduce((a,p)=>a+(consExpired(m,p)?0:Math.max(0,-num(p.q))),0):int(l.qty);if(!q)return;
       if(!last[l.mid]||t>last[l.mid])last[l.mid]=t;if(t>=cut)used[l.mid]=(used[l.mid]||0)+q;if(t>=cut90)used90[l.mid]=(used90[l.mid]||0)+q})});
   const rows=items().filter(it=>usableOf(it)>0).map(it=>{const q=usableOf(it),u90=used90[it.id]||0,perDay=u90/90;const b=batches(it).filter(x=>daysTo(x.exp)>=0)[0];
@@ -5212,12 +5212,13 @@ function pdfStockRows(items){const out=[];const pages={};items.forEach(it=>{(pag
 /* target batches for one item: rows summed per expiry; a negative row is taken from the earliest positive batch */
 function stockTarget(rows){const m={};rows.forEach(r=>{m[r.exp||'']=(m[r.exp||'']||0)+r.q});let neg=0;Object.keys(m).forEach(k=>{if(m[k]<0){neg+=-m[k];m[k]=0}});
   Object.keys(m).sort().forEach(k=>{if(neg>0&&m[k]>0){const t=Math.min(m[k],neg);m[k]-=t;neg-=t}});return m}
-function stockPdfPreview(box,rows,fname,manual){manual=manual||{...((S.hrcfg.get('stockmap')||{}).map||{})};Object.keys(manual).forEach(k=>{if(!S.items.get(manual[k]))delete manual[k]});
+function stockPdfPreview(box,rows,fname,manual,mz){mz=mz||{};manual=manual||{...((S.hrcfg.get('stockmap')||{}).map||{})};Object.keys(manual).forEach(k=>{if(!S.items.get(manual[k]))delete manual[k]});
   {const byName=new Map(items().map(it=>[normName(it.name),it.id]));Object.keys(manual).forEach(k=>{const ex=byName.get(normName(k));if(ex&&ex!==manual[k])delete manual[k]})}const idx=buildIndex();const by=new Map(),bad=[];
   const ctlSkip=new Set();rows.forEach(r=>{const it=manual[r.desc]?S.items.get(manual[r.desc]):matchRow(idx,r.desc,'','');if(!it){bad.push(r);return}if(it.controlled){ctlSkip.add(it.id);return}if(!by.has(it.id))by.set(it.id,{it,rows:[]});by.get(it.id).rows.push(r)});
   const res=[...by.values()].map(o=>{const tg=stockTarget(o.rows),cur={};batches(o.it).forEach(b=>{cur[b.exp]=(cur[b.exp]||0)+b.q});const newQ=Object.values(tg).reduce((a,b)=>a+b,0);
     const diff=[...new Set([...Object.keys(tg),...Object.keys(cur)])].map(e=>({exp:e,d:(tg[e]||0)-(cur[e]||0)})).filter(x=>x.d);return {...o,tg,cur:qtyOf(o.it),newQ,diff}});
   const missing=items().filter(it=>!by.has(it.id)&&!it.controlled&&qtyOf(it)>0);
+  const expIn=rows.filter(r=>r.exp&&r.q>0&&r.exp<todayKey()).sort((a,b)=>a.exp.localeCompare(b.exp));
   const changed=res.filter(o=>o.diff.length);const badDesc=[...new Set(bad.map(r=>r.desc))];
   const dec=changed.reduce((a,o)=>a+o.diff.filter(x=>x.d<0).reduce((s,x)=>s-x.d,0),0),inc=changed.reduce((a,o)=>a+o.diff.filter(x=>x.d>0).reduce((s,x)=>s+x.d,0),0);
   const opts=items().slice().sort((a,b)=>itemLabel(a).localeCompare(itemLabel(b))).map(it=>'<option value="'+esc(it.id)+'">'+esc(itemLabel(it))+'</option>').join('');
@@ -5226,24 +5227,36 @@ function stockPdfPreview(box,rows,fname,manual){manual=manual||{...((S.hrcfg.get
    (Object.keys(manual).length?'<details style="margin-top:10px"><summary class="small" style="cursor:pointer">🔗 أسطر مربوطة يدوياً بأصناف ('+Object.keys(manual).length+') — راجعها</summary><div class="list" style="margin-top:6px">'+Object.entries(manual).sort().map(([k,v])=>'<div class="row" style="cursor:default"><div class="main"><div class="t" dir="ltr" style="text-align:left;font-size:13px">'+esc(k)+'</div><div class="s" dir="auto" style="text-align:start">← '+esc(itemLabel(S.items.get(v)))+'</div></div><div class="end"><button class="btn ghost sm" data-unmap="'+esc(k)+'">✕ فك</button></div></div>').join('')+'</div></details>':'')+
    (changed.length?'<div class="sec-h" style="margin-top:14px"><h2 style="font-size:15px">الفروقات</h2><span class="small muted">استهلاك '+dec+(inc?' · زيادة '+inc:'')+'</span></div><div style="max-height:300px;overflow:auto"><table class="rc"><thead><tr><th>الصنف</th><th class="n">بالنظام</th><th class="n">بالتقرير</th><th class="n">الفرق</th></tr></thead><tbody>'+
      changed.map(o=>{const d=o.newQ-o.cur;return '<tr><td>'+esc(itemLabel(o.it))+(o.diff.length>1||o.diff.some(x=>x.d>0)?'<div class="small muted">'+o.diff.map(x=>(x.exp?fmtDate(x.exp):'بدون تاريخ')+': '+(x.d>0?'+':'')+x.d).join(' · ')+'</div>':'')+'</td><td class="n">'+o.cur+'</td><td class="n">'+o.newQ+'</td><td class="n" dir="ltr" style="color:'+(d<0?'var(--danger)':d>0?'var(--ok)':'inherit')+'">'+(d>0?'+':'')+d+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">لا توجد فروقات في الأصناف المطابقة</div>')+
-   (missing.length?'<label class="card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer"><input type="checkbox" id="c_zero" style="margin-top:4px" '+(badDesc.length?'':'checked')+'><div><b>'+missing.length+' صنف لها رصيد بالنظام وغير موجودة في التقرير</b><div class="small muted">التقرير لا يعرض الأرصدة الصفرية — فعّلها لتصفير هذه الأصناف واعتبار رصيدها استهلاكاً.</div><div class="small" style="margin-top:4px">'+missing.slice(0,40).map(it=>esc(itemLabel(it))+' ('+qtyOf(it)+')').join(' · ')+(missing.length>40?' …':'')+'</div></div></label>':'')+
+   (missing.length?'<div class="card" style="margin-top:12px"><h3 style="margin:0 0 4px;font-size:15px">'+missing.length+' صنف لها رصيد بالنظام وغير موجودة في التقرير</h3><div class="small muted" style="margin-bottom:6px">حدّد لكل صنف وش صار له. «اتركه» لا يغيّر شيئاً. وإذا اسمه تغيّر في النظام الثاني، اربطه من «أسطر لم تُطابق» فوق.</div><div class="list">'+missing.map(it=>'<div class="row" style="cursor:default"><div class="main"><div class="t" dir="ltr" style="text-align:left">'+esc(itemLabel(it))+'</div><div class="s">بالنظام: '+qtyOf(it)+' '+esc(it.unit||'')+'</div></div><div class="end"><select class="input" data-mz="'+esc(it.id)+'" style="width:190px"><option value="">— اتركه كما هو —</option><option value="used"'+(mz[it.id]==='used'?' selected':'')+'>نفد — يُحسب استهلاكاً</option><option value="ret"'+(mz[it.id]==='ret'?' selected':'')+'>أُرجع للمستودع — لا يُحسب</option></select></div></div>').join('')+'</div></div>':'')+
+   (expIn.length?'<div class="card" style="margin-top:12px;border-color:var(--danger)"><h3 style="margin:0 0 4px;font-size:15px;color:var(--danger)">⚠️ منتهي ولم يُسحب في النظام الثاني ('+expIn.length+')</h3><div class="small muted" style="margin-bottom:6px">هذي التشغيلات منتهية وما زالت في التقرير — ذكّرهم يسحبونها هناك.</div><div class="list">'+expIn.map(r=>'<div class="row" style="cursor:default"><div class="main"><div class="t" dir="ltr" style="text-align:left">'+esc(r.desc)+'</div></div><div class="end" style="text-align:end"><b>'+r.q+'</b><div class="small" style="color:var(--danger)" dir="ltr">'+fmtDate(r.exp)+'</div></div></div>').join('')+'</div></div>':'')+
    (inc?'<div class="note" style="margin-top:12px">الزيادات تعني كمية في التقرير أكثر من النظام (وارد لم يُسجّل أو تشغيلة جديدة) — ستُضاف للتشغيلة بتاريخ انتهائها.</div>':'')+
-   '';box.insertAdjacentHTML('afterbegin','<div class="foot" style="margin:0 0 10px"><button class="btn pri" id="c_apply" '+(changed.length||missing.length?'':'disabled')+'>اعتماد الاستهلاك</button><button class="btn" data-act="closeModal">إلغاء</button></div><div id="c_prog" class="small muted"></div><div class="field" style="margin:0 0 10px"><label>ملاحظات</label><input class="input" id="c_note" value="'+esc('استهلاك أسبوعي من تقرير بيان الأصناف: '+fname)+'"></div>');
-  box.querySelectorAll('[data-unmap]').forEach(b=>b.onclick=()=>{const m={...manual};delete m[b.dataset.unmap];put('hrcfg','stockmap',{map:m}).catch(()=>{});stockPdfPreview(box,rows,fname,m)});
-  box.querySelectorAll('[data-sm]').forEach(sel=>{if(manual[sel.dataset.sm])sel.value=manual[sel.dataset.sm];sel.onchange=()=>{const m={...manual};if(sel.value)m[sel.dataset.sm]=sel.value;else delete m[sel.dataset.sm];stockPdfPreview(box,rows,fname,m)}});
-  const ap=box.querySelector('#c_apply');if(ap)ap.onclick=()=>{const z=box.querySelector('#c_zero');const all=[...changed];if(z&&z.checked)missing.forEach(it=>all.push({it,tg:{}}));applyStockPdf(all,box.querySelector('#c_note').value.trim(),ap,box.querySelector('#c_prog'),manual)}}
-async function applyStockPdf(list,note,btn,prog,manual){btn.disabled=true;const lines=[];if(manual&&Object.keys(manual).length)await safe(()=>put('hrcfg','stockmap',{map:manual}));
-  for(const o of list){const it=S.items.get(o.it.id);if(!it||it.controlled)continue;const cur={};batches(it).forEach(b=>{(cur[b.exp]=cur[b.exp]||[]).push(b)});const parts=[];
+   '';box.insertAdjacentHTML('afterbegin','<div class="foot" style="margin:0 0 10px"><button class="btn pri" id="c_apply" '+(changed.length||Object.values(mz).some(Boolean)?'':'disabled')+'>اعتماد الاستهلاك</button><button class="btn" data-act="closeModal">إلغاء</button></div><div id="c_prog" class="small muted"></div><div class="field" style="margin:0 0 10px"><label>ملاحظات</label><input class="input" id="c_note" value="'+esc('استهلاك أسبوعي من تقرير بيان الأصناف: '+fname)+'"></div>');
+  box.querySelectorAll('[data-unmap]').forEach(b=>b.onclick=()=>{const m={...manual};delete m[b.dataset.unmap];put('hrcfg','stockmap',{map:m}).catch(()=>{});stockPdfPreview(box,rows,fname,m,mz)});
+  box.querySelectorAll('[data-mz]').forEach(sel=>sel.onchange=()=>{mz[sel.dataset.mz]=sel.value;const ap=box.querySelector('#c_apply');if(ap)ap.disabled=!(changed.length||Object.values(mz).some(Boolean))});
+  box.querySelectorAll('[data-sm]').forEach(sel=>{if(manual[sel.dataset.sm])sel.value=manual[sel.dataset.sm];sel.onchange=()=>{const m={...manual};if(sel.value)m[sel.dataset.sm]=sel.value;else delete m[sel.dataset.sm];stockPdfPreview(box,rows,fname,m,mz)}});
+  const ap=box.querySelector('#c_apply');if(ap)ap.onclick=()=>{const all=[...changed],ret=[];missing.forEach(it=>{if(mz[it.id]==='used')all.push({it,tg:{}});else if(mz[it.id]==='ret')ret.push({it,tg:{}})});applyStockPdf(all,box.querySelector('#c_note').value.trim(),ap,box.querySelector('#c_prog'),manual,ret,expIn)}}
+/* batch changes that bring an item to its target batches */
+function stockLines(list){const lines=[];for(const o of list){const it=S.items.get(o.it.id);if(!it||it.controlled)continue;const cur={};batches(it).forEach(b=>{(cur[b.exp]=cur[b.exp]||[]).push(b)});const parts=[];
     const exps=[...new Set([...Object.keys(o.tg),...Object.keys(cur)])];
     exps.forEach(e=>{const have=(cur[e]||[]).reduce((a,b)=>a+b.q,0);let d=(o.tg[e]||0)-have;if(!d)return;
       if(d<0){for(const b of cur[e]){if(d>=0)break;const t=Math.min(b.q,-d);parts.push({b:b.b,exp:e,q:-t});d+=t}}
       else parts.push({b:(cur[e]&&cur[e][0]?cur[e][0].b:'RP-'+(e?e.slice(0,7):'0')),exp:e,q:d})});
-    if(parts.length)lines.push({mid:it.id,name:itemLabel(it),unit:it.unit,qty:parts.reduce((a,p)=>a+p.q,0),parts})}
-  if(!lines.length){btn.disabled=false;toast('لا توجد فروقات');return}
-  const move={type:'adjust',date:new Date().toISOString(),no:moveNo('adjust'),items:lines,by:CUR()?accName(SESSION):'',byId:SESSION||'',reason:'استهلاك من ملف',note};
-  if(!await safe(()=>put('moves',uid(),move))){btn.disabled=false;return}
-  let k=0;for(const l of lines){k++;if(prog)prog.textContent='جارٍ تحديث الأرصدة… '+k+' / '+lines.length;await applyParts(l.mid,l.parts,1)}
-  closeModal();toast('تم اعتماد الاستهلاك وتحديث '+lines.length+' صنف')}
+    if(parts.length)lines.push({mid:it.id,name:itemLabel(it),unit:it.unit,qty:parts.reduce((a,p)=>a+p.q,0),parts})}return lines}
+async function applyStockPdf(list,note,btn,prog,manual,ret,expIn){btn.disabled=true;ret=ret||[];expIn=expIn||[];if(manual&&Object.keys(manual).length)await safe(()=>put('hrcfg','stockmap',{map:manual}));
+  const lines=stockLines(list),rl=stockLines(ret);
+  if(!lines.length&&!rl.length){btn.disabled=false;toast('لا توجد فروقات');return}
+  const base={date:new Date().toISOString(),by:CUR()?accName(SESSION):'',byId:SESSION||''};
+  const move={...base,type:'adjust',no:moveNo('adjust'),items:lines,reason:'استهلاك من ملف',note};
+  if(lines.length&&!await safe(()=>put('moves',uid(),move))){btn.disabled=false;return}
+  if(rl.length&&!await safe(()=>put('moves',uid(),{...base,type:'adjust',no:moveNo('adjust'),items:rl,reason:'إرجاع للمستودع',note:'أصناف غير موجودة في تقرير بيان الأصناف — أُرجعت للمستودع'}))){btn.disabled=false;return}
+  const all=lines.concat(rl);let k=0;for(const l of all){k++;if(prog)prog.textContent='جارٍ تحديث الأرصدة… '+k+' / '+all.length;await applyParts(l.mid,l.parts,1)}
+  /* summary: what counted as use, what was an expiry pull, what was added */
+  let cons=0,pull=0,inc=0;const consN=new Set(),pullN=new Set();lines.forEach(l=>l.parts.forEach(p=>{const q=num(p.q);if(q>0){inc+=q;return}if(consExpired(move,p)){pull-=q;pullN.add(l.mid)}else{cons-=q;consN.add(l.mid)}}));
+  const retQ=rl.reduce((a,l)=>a-l.qty,0);
+  const st=(t,v,s)=>'<div class="row" style="cursor:default"><div class="main"><div class="t">'+t+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div><div class="end"><b style="font-size:18px">'+v+'</b></div></div>';
+  openModal('<h3>✅ تم اعتماد الاستهلاك'+X+'</h3><div class="list">'+st('📉 استهلاك',cons,consN.size+' صنف')+st('📤 منتهي/قريب الانتهاء سُحب',pull,pullN.size+' صنف — لا يُحسب استهلاكاً')+(retQ?st('↩️ أُرجع للمستودع',retQ,rl.length+' صنف — لا يُحسب استهلاكاً'):'')+(inc?st('➕ زيادات',inc,'كمية في التقرير أكثر من النظام'):'')+'</div>'+
+    (expIn.length?'<div class="note small" style="margin-top:10px;border-color:var(--danger)">⚠️ '+expIn.length+' تشغيلة منتهية ما زالت في تقرير النظام الثاني: '+expIn.slice(0,8).map(r=>esc(r.desc)+' ('+fmtDate(r.exp)+')').join('، ')+(expIn.length>8?' …':'')+'</div>':'')+
+    '<div class="foot"><button class="btn pri" data-act="closeModal">تم</button></div>')}
 /* ---- «تقرير الأصناف المطلوبة من المستودع» PDF → one receive movement (qty in the item's unit; tablet items: boxes × tablets per box) ---- */
 function pdfIssueRows(pages){const out=[];let date='',no='',ord='';const dm=s=>{const m=String(s).replace(/\s+/g,'').match(/^(\d{1,2})\/(\d{1,2})\/(20\d\d)$/);return m?m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]):''};
   Object.values(pages).forEach(list=>{
