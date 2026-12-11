@@ -4935,11 +4935,13 @@ function whParse0(items){const out=[];const pages={};items.forEach(it=>{(pages[i
       const name=lat.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();const q=nums.length?nums[0]:0;
       if(name.length>=3&&q>0)out.push({n:name,q:Math.round(q),exp})})});
   return out}
+function whMatch(W){const idx=buildIndex(),m=new Map();W.rows.forEach(r=>{if(m.has(r.n))return;const it=matchRow(idx,r.n,'','');m.set(r.n,it&&it.generic?genLabel(it):'')});WHG.k=W.at+'|'+S.items.size;WHG.m=m;return m}
 function whModal(){const W=whCur(),q=String(ST.whQ||'').trim().toLowerCase(),tab=ST.whT||'ok',can=isMgr()||P('items'),nm=lsGet('ph_repName')||'generic';
   /* the file names items by trade name: the scientific name comes from the matching item in the pharmacy's list, when there is one */
   /* matching ~700 names to the item list is the slow part: done once per file and item list, then kept */
-  const gk=W?W.at+'|'+S.items.size:'';if(W&&WHG.k!==gk){const idx=buildIndex(),m=new Map();W.rows.forEach(r=>{if(m.has(r.n))return;const it=matchRow(idx,r.n,'','');m.set(r.n,it&&it.generic?genLabel(it):'')});WHG.k=gk;WHG.m=m}
-  const rows=W?W.rows.map(r=>({...r,st:whState(r),_g:WHG.m.get(r.n)||''})):[];
+  const gk=W?W.at+'|'+S.items.size:'';const saved=W&&W.rows.some(r=>r.g!==undefined);
+  if(W&&!saved&&WHG.k!==gk){if(!WHG.busy){WHG.busy=1;openModal('<h3>🏬 موجودات المستودع'+X+'</h3><div class="empty">جارٍ التحميل…</div>');setTimeout(()=>{try{whMatch(W);if(isMgr()||P('items'))put('hrcfg','whstock',{...W,rows:W.rows.map(r=>({...r,g:WHG.m.get(r.n)||''}))}).catch(()=>{})}finally{WHG.busy=0}whModal()},30)}return}
+  const rows=W?W.rows.map(r=>({...r,st:whState(r),_g:saved?(r.g||''):(WHG.m.get(r.n)||'')})):[];
   const nmTxt=r=>nm==='trade'?r.n:nm==='generic'?(r._g||r.n):r.n,nmSub=r=>nm==='both'?(r._g||''):nm==='generic'&&r._g?'':'';const cnt={ok:0,near:0,exp:0};rows.forEach(r=>cnt[r.st]++);
   const vis=rows.filter(r=>r.st===tab&&(!q||(String(r.n)+' '+String(r._g||'')).toLowerCase().includes(q))).sort((a,b)=>tab==='ok'?String(nmTxt(a)).localeCompare(nmTxt(b)):String(a.exp).localeCompare(b.exp));
   const nc=nm==='both'?{head:['الاسم التجاري','الاسم العلمي'],w:[.36,.3],v:r=>[r.n,r._g||'—']}:{head:[nm==='trade'?'الاسم التجاري':'الاسم العلمي'],w:[.66],v:r=>[nmTxt(r)]};
@@ -4956,6 +4958,7 @@ function whModal(){const W=whCur(),q=String(ST.whQ||'').trim().toLowerCase(),tab
     const f=sh.querySelector('#whf');if(f)f.onchange=async e=>{const fl=e.target.files[0];if(!fl)return;toast('جارٍ قراءة الملف…');
       try{const R=whParse(await pdfTextItems(await fl.arrayBuffer()));if(!R.length)throw 0;
         const c={ok:0,near:0,exp:0};R.forEach(r=>c[whState(r)]++);
+        {const m=whMatch({rows:R,at:''});R.forEach(r=>r.g=m.get(r.n)||'')}WHG.k='';
         askConfirm('قرأت '+R.length+' سطراً: ✅ '+c.ok+' صالح · ⏳ '+c.near+' قريب الانتهاء · ⛔ '+c.exp+' منتهي'+(R.some(r=>!r.exp)?' — بعض الأسطر بدون تاريخ انتهاء':'')+'. حفظها كموجودات المستودع الحالية؟','حفظ',async()=>{if(await safe(()=>put('hrcfg','whstock',{rows:R,at:new Date().toISOString(),file:fl.name,by:SESSION}))){toast('تم تحديث موجودات المستودع ✓');ST.whT='ok';whModal()}})}
       catch(x){toast('لم أتمكن من قراءة الأصناف من هذا الملف — أرسله لـ Claude ليضبط القراءة عليه')}}})}
 function itemView(id){
