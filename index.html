@@ -4919,7 +4919,7 @@ function pilModal(id){const it=S.items.get(id);if(!it)return;const L=it.leaf,can
     const up=sh.querySelector('#plup');if(up)up.onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('جارٍ رفع النشرة…');try{const r=await arcUpload(f);if(await safe(()=>upd('items',id,{leaf:{fileId:r.fileId,name:f.name,type:r.fileType}}))){if(L&&L.fileId)getAssets().then(a=>a&&a.delete(L.fileId)).catch(()=>{});toast('تم حفظ النشرة ✓');pilModal(id)}}catch(x){toast(x&&x.message==='big'?'الملف أكبر من 10 ميجابايت':'تعذّر رفع الملف')}};
     const dl=sh.querySelector('#pldel');if(dl)dl.onclick=()=>askConfirm('حذف النشرة المحفوظة لهذا الصنف؟','حذف',async()=>{if(await safe(()=>upd('items',id,{leaf:null}))){getAssets().then(a=>a&&a.delete(L.fileId)).catch(()=>{});toast('تم الحذف');pilModal(id)}})})}
 /* ---------- warehouse stock («موجودات المستودع»): a snapshot imported from the other system's file, for reference only (does not touch pharmacy stock); usable / near expiry / expired kept apart ---------- */
-const WH_NEAR=90;
+const WH_NEAR=90,WHG={k:'',m:new Map()},WH_PAGE=120;
 const whCur=()=>{const w=S.hrcfg&&S.hrcfg.get&&S.hrcfg.get('whstock');return w&&Array.isArray(w.rows)?w:null};
 const whState=r=>{if(!r.exp)return 'ok';const d=daysTo(r.exp);return d<0?'exp':d<=WH_NEAR?'near':'ok'};
 const WH_T={ok:['✅','الصالح'],near:['⏳','قريبة الانتهاء ('+WH_NEAR+' يوماً)'],exp:['⛔','المنتهي']};
@@ -4937,8 +4937,9 @@ function whParse0(items){const out=[];const pages={};items.forEach(it=>{(pages[i
   return out}
 function whModal(){const W=whCur(),q=String(ST.whQ||'').trim().toLowerCase(),tab=ST.whT||'ok',can=isMgr()||P('items'),nm=lsGet('ph_repName')||'generic';
   /* the file names items by trade name: the scientific name comes from the matching item in the pharmacy's list, when there is one */
-  const idx=W?buildIndex():null,gOf=r=>{if(r._g!==undefined)return r._g;const it=matchRow(idx,r.n,'','');return r._g=it&&it.generic?genLabel(it):''};
-  const rows=W?W.rows.map(r=>({...r,st:whState(r)})):[];rows.forEach(r=>gOf(r));
+  /* matching ~700 names to the item list is the slow part: done once per file and item list, then kept */
+  const gk=W?W.at+'|'+S.items.size:'';if(W&&WHG.k!==gk){const idx=buildIndex(),m=new Map();W.rows.forEach(r=>{if(m.has(r.n))return;const it=matchRow(idx,r.n,'','');m.set(r.n,it&&it.generic?genLabel(it):'')});WHG.k=gk;WHG.m=m}
+  const rows=W?W.rows.map(r=>({...r,st:whState(r),_g:WHG.m.get(r.n)||''})):[];
   const nmTxt=r=>nm==='trade'?r.n:nm==='generic'?(r._g||r.n):r.n,nmSub=r=>nm==='both'?(r._g||''):nm==='generic'&&r._g?'':'';const cnt={ok:0,near:0,exp:0};rows.forEach(r=>cnt[r.st]++);
   const vis=rows.filter(r=>r.st===tab&&(!q||(String(r.n)+' '+String(r._g||'')).toLowerCase().includes(q))).sort((a,b)=>tab==='ok'?String(nmTxt(a)).localeCompare(nmTxt(b)):String(a.exp).localeCompare(b.exp));
   const nc=nm==='both'?{head:['الاسم التجاري','الاسم العلمي'],w:[.36,.3],v:r=>[r.n,r._g||'—']}:{head:[nm==='trade'?'الاسم التجاري':'الاسم العلمي'],w:[.66],v:r=>[nmTxt(r)]};
@@ -4947,10 +4948,10 @@ function whModal(){const W=whCur(),q=String(ST.whQ||'').trim().toLowerCase(),tab
    (can?'<label class="btn'+(W?'':' pri')+'" style="cursor:pointer;margin-bottom:10px">📥 '+(W?'تحديث من ملف جديد':'استيراد ملف المستودع')+'<input type="file" id="whf" accept=".pdf,application/pdf" hidden></label>':'')+
    (W?'<div class="chips" style="margin-bottom:8px">'+Object.keys(WH_T).map(k=>'<button class="chip '+(tab===k?'on':'')+'" data-wht="'+k+'">'+WH_T[k][0]+' '+WH_T[k][1]+' ('+cnt[k]+')</button>').join('')+'</div>'+
      '<input class="input" id="whq" placeholder="ابحث باسم الصنف…" value="'+esc(ST.whQ||'')+'" style="margin-bottom:8px">'+
-     '<div class="list" style="max-height:52vh;overflow:auto">'+(vis.length?vis.map(r=>'<div class="row" style="cursor:default"><div class="main"><div class="t" dir="ltr" style="text-align:left;white-space:normal">'+esc(nmTxt(r))+'</div>'+(nmSub(r)?'<div class="s" dir="ltr" style="text-align:left">'+esc(nmSub(r))+'</div>':'')+'</div><div class="end" style="text-align:end"><b>'+r.q+'</b>'+(r.u?' '+esc(r.u):'')+'<div class="small '+(r.st==='exp'?'':'muted')+'" style="'+(r.st==='exp'?'color:var(--danger)':r.st==='near'?'color:var(--warn)':'')+'" dir="ltr">'+(r.exp?fmtDate(r.exp):'—')+'</div></div></div>').join(''):'<div class="empty">لا يوجد</div>')+'</div>'+
+     '<div class="list" style="max-height:52vh;overflow:auto">'+(vis.length?vis.slice(0,ST.whN||WH_PAGE).map(r=>'<div class="row" style="cursor:default"><div class="main"><div class="t" dir="ltr" style="text-align:left;white-space:normal">'+esc(nmTxt(r))+'</div>'+(nmSub(r)?'<div class="s" dir="ltr" style="text-align:left">'+esc(nmSub(r))+'</div>':'')+'</div><div class="end" style="text-align:end"><b>'+r.q+'</b>'+(r.u?' '+esc(r.u):'')+'<div class="small '+(r.st==='exp'?'':'muted')+'" style="'+(r.st==='exp'?'color:var(--danger)':r.st==='near'?'color:var(--warn)':'')+'" dir="ltr">'+(r.exp?fmtDate(r.exp):'—')+'</div></div></div>').join('')+(vis.length>(ST.whN||WH_PAGE)?'<div class="foot" style="margin:8px 0"><button class="btn" id="whmore">عرض المزيد ('+(vis.length-(ST.whN||WH_PAGE))+')</button></div>':''):'<div class="empty">لا يوجد</div>')+'</div>'+
      '':''),
-  sh=>{sh.querySelectorAll('[data-wht]').forEach(b=>b.onclick=()=>{ST.whT=b.dataset.wht;whModal()});sh.querySelectorAll('[data-whn]').forEach(b=>b.onclick=()=>{lsSet('ph_repName',b.dataset.whn);whModal()});
-    const qi=sh.querySelector('#whq');if(qi)qi.onchange=()=>{ST.whQ=qi.value;whModal()};
+  sh=>{sh.querySelectorAll('[data-wht]').forEach(b=>b.onclick=()=>{ST.whT=b.dataset.wht;ST.whN=0;whModal()});const mo=sh.querySelector('#whmore');if(mo)mo.onclick=()=>{ST.whN=(ST.whN||WH_PAGE)+WH_PAGE*3;whModal()};sh.querySelectorAll('[data-whn]').forEach(b=>b.onclick=()=>{lsSet('ph_repName',b.dataset.whn);whModal()});
+    const qi=sh.querySelector('#whq');if(qi)qi.onchange=()=>{ST.whQ=qi.value;ST.whN=0;whModal()};
     const pb=sh.querySelector('#whpdf');if(pb)pb.onclick=e=>downloadPdf({title:'موجودات المستودع — '+WH_T[tab][1],sub:'حسب ملف '+fmtDate(dayKey(new Date(W.at))),head:['#',...nc.head,'الكمية','الانتهاء'],widths:[.07,...nc.w,.12,.15],rows:vis.map((r,i)=>[String(i+1),...nc.v(r),r.q+(r.u?' '+r.u:''),r.exp?fmtDate(r.exp):'—'])},e.currentTarget);
     const f=sh.querySelector('#whf');if(f)f.onchange=async e=>{const fl=e.target.files[0];if(!fl)return;toast('جارٍ قراءة الملف…');
       try{const R=whParse(await pdfTextItems(await fl.arrayBuffer()));if(!R.length)throw 0;
