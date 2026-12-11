@@ -4924,7 +4924,10 @@ const whCur=()=>{const w=S.hrcfg&&S.hrcfg.get&&S.hrcfg.get('whstock');return w&&
 const whState=r=>{if(!r.exp)return 'ok';const d=daysTo(r.exp);return d<0?'exp':d<=WH_NEAR?'near':'ok'};
 const WH_T={ok:['✅','الصالح'],near:['⏳','قريبة الانتهاء ('+WH_NEAR+' يوماً)'],exp:['⛔','المنتهي']};
 /* generic reader for a stock list: one row per line — a Latin item name, a quantity, an expiry date (d/m/yyyy, yyyy-mm-dd or m/yyyy). Tuned to the real file once a sample arrives. */
-function whParse(items){const out=[];const pages={};items.forEach(it=>{(pages[it.page]=pages[it.page]||[]).push({...it,s:pdfLogical(it.s)})});
+function whParse(items){/* «تقرير بيان الأصناف في المستودع» has the same layout as the pharmacy's weekly stock report: same reader, كبرى column only */
+  try{const st=pdfStockRows(items).filter(r=>r.q>0).map(r=>({n:r.desc,q:r.q,exp:r.exp||'',u:'علبة'}));if(st.length)return st}catch(e){}
+  return whParse0(items)}
+function whParse0(items){const out=[];const pages={};items.forEach(it=>{(pages[it.page]=pages[it.page]||[]).push({...it,s:pdfLogical(it.s)})});
   const dt=s=>{s=String(s).replace(/\s+/g,'');let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(20\d\d)$/);if(m)return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);m=s.match(/^(20\d\d)[-\/](\d{1,2})[-\/](\d{1,2})$/);if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);m=s.match(/^(\d{1,2})\/(20\d\d)$/);if(m)return m[2]+'-'+pad(+m[1])+'-'+pad(new Date(+m[2],+m[1],0).getDate());return ''};
   Object.values(pages).forEach(list=>{const lines=[];list.slice().sort((a,b)=>b.y-a.y).forEach(t=>{const L=lines.find(l=>Math.abs(l.y-t.y)<=3);if(L)L.t.push(t);else lines.push({y:t.y,t:[t]})});
     lines.forEach(L=>{const ts=L.t.sort((a,b)=>a.x-b.x);const lat=ts.filter(t=>/[A-Za-z]{3}/.test(t.s));if(!lat.length)return;
